@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bài giảng Tiếng Anh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a teacher's game library: cheerful, orderly, quick to scan on a projector
+   IDEA: a school timetable wall: grade tabs, a numbered card per unit, live lessons lit up
+   PICTURE: the featured lesson card with its lì xì envelope, then the 12-unit grid
+   COLOUR and TYPE: lì xì red band, white ground, gold seals; Baloo 2 + Be Vietnam Pro
+   LAYOUT: red header band with search, featured lessons, grade tabs, unit grid; rules open in a dialog */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b0b0d);--ink:light-dark(#2b0a0d,#ffeccc);--soft:light-dark(#77504a,#d8b99a);
+--card:light-dark(#fff8ea,#2c1216);--line:light-dark(#f0d9a8,#4d2228);--red:#d4202a;--red2:#a3111b;--gold:#f7c948;
+--g6:light-dark(#d9590b,#ff9450);--g7:light-dark(#0b7a62,#3fd0ac);--g8:light-dark(#d4202a,#ff6b72);--g9:light-dark(#2457c5,#7ea6ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num,.btn,.tab{font-family:"Baloo 2",system-ui,sans-serif}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.band{padding:clamp(22px,3.4vw,44px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--red);color:#fff;background-image:radial-gradient(circle at 92% -20%,rgba(247,201,72,.45),transparent 42%),radial-gradient(circle at 0 120%,rgba(0,0,0,.25),transparent 50%)}
+.hd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:20px;align-items:end}
+header small{font-weight:700;color:var(--gold);font-size:15px}
+h1{margin:2px 0 6px;font-size:clamp(34px,5vw,52px);line-height:1.05;text-wrap:balance}
+header p{margin:0;max-width:60ch;opacity:.92}
+.search{display:grid;gap:6px;font-weight:700;font-size:14px}
+.search input{min-height:50px;border-radius:14px;border:0;padding:0 16px;font:600 16px "Be Vietnam Pro",sans-serif;background:#fff;color:#2b0a0d;box-shadow:0 4px 0 var(--red2)}
+.sec{margin:0 0 14px;font-size:clamp(24px,3vw,32px);line-height:1.1}
+.feat{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr))}
+.fc{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:center;background:var(--card);border:3px solid var(--line);border-radius:22px;padding:18px 20px}
+.fc svg{width:120px;height:140px;filter:drop-shadow(0 8px 10px rgba(120,0,0,.25))}
+.fc h3{margin:0;font-size:28px;line-height:1.1}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.chip{font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;border:2px solid var(--line);white-space:nowrap}
+.chip.g{border-color:transparent;color:#fff;background:var(--gc)}
+.fc p{margin:0 0 12px;color:var(--soft)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:12px;border:0;background:var(--red);color:#fff;font-weight:800;font-size:19px;text-decoration:none;box-shadow:0 4px 0 var(--red2)}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none}
+.tabs{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+.tab{min-height:52px;padding:0 20px;border-radius:14px;border:3px solid var(--line);background:var(--bg);font-weight:800;font-size:21px;display:flex;align-items:center;gap:10px}
+.tab span{font:700 13px "Be Vietnam Pro",sans-serif;color:var(--soft)}
+.tab[aria-selected=true]{background:var(--gc);border-color:var(--gc);color:#fff}
+.tab[aria-selected=true] span{color:#fff;opacity:.9}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
+.uc{position:relative;display:grid;grid-template-rows:auto 1fr auto;gap:6px;padding:16px;border-radius:18px;border:2px dashed var(--line);background:var(--bg);min-height:170px}
+.uc .num{font-size:40px;font-weight:800;line-height:1;color:var(--soft);opacity:.55}
+.uc h3{margin:0;font:700 18px/1.3 "Be Vietnam Pro",sans-serif}
+.uc .st{font-size:14px;color:var(--soft);font-weight:600}
+.uc.on{border:3px solid var(--gc);background:var(--card)}
+.uc.on .num{color:var(--gc);opacity:1}
+.uc.on .acts .btn{min-height:42px;font-size:17px;padding:0 14px}
+.grp{margin:0 0 8px;font-size:20px}
+.empty{color:var(--soft);font-weight:600}
+dialog{border:0;border-radius:24px;padding:0;width:min(640px,94vw);background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(40,0,4,.55)}
+.dl{padding:clamp(18px,3vw,28px);display:grid;gap:10px}
+.dl h2{margin:0;font-size:32px;line-height:1.1}
+.dl ol{margin:0;padding-left:22px}.dl li{margin:6px 0}
+.x{justify-self:end;margin:-6px -6px 0 0;min-width:44px;min-height:44px;border:0;background:none;font-size:26px;line-height:1}
+.scroll{overflow-x:auto}.mt{width:100%;border-collapse:collapse;font-size:15px}.mt th,.mt td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}.mt th{font-size:13px;color:var(--soft)}
+footer{color:var(--soft);font-size:14px;text-align:center;padding-top:0}
+@media(max-width:760px){.hd{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fc{grid-template-columns:minmax(0,1fr)}.fc svg{width:84px;height:98px}.tab{font-size:18px;padding:0 14px}}
+@media(prefers-reduced-motion:no-preference){.uc.on,.fc{transition:transform .18s}.uc.on:hover,.fc:hover{transform:translateY(-3px)}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="lx" viewBox="0 0 100 120"><rect x="10" y="8" width="80" height="104" rx="8" fill="#d4202a"/><path d="M10 16 Q10 8 18 8 H82 Q90 8 90 16 V40 L50 66 L10 40Z" fill="#9c0e18"/><rect x="16" y="14" width="68" height="92" rx="5" fill="none" stroke="#f7c948" stroke-opacity=".55" stroke-width="2"/><circle cx="50" cy="66" r="17" fill="#f7c948" stroke="#a3730b" stroke-width="3"/><text x="50" y="73" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="20" fill="#8a0d14">Lộc</text></symbol>
+</defs></svg>
+
+<header class="band"><div class="wrap hd">
+  <div>
+    <small>Sách Tiếng Anh Global Success · Lớp 6–9</small>
+    <h1>Bài giảng Tiếng Anh</h1>
+    <p>Mỗi bài là một trò chơi thi đấu cho cả lớp, với luật chơi riêng. Chọn khối lớp, chọn Unit rồi bấm “Vào bài”.</p>
+  </div>
+  <label class="search">Tìm bài giảng<input type="search" id="q" placeholder="Ví dụ: customs, Unit 5, Tet…" autocomplete="off"></label>
+</div></header>
+
+<main>
+  <section class="band" id="featSec" hidden><div class="wrap">
+    <h2 class="sec">Bài giảng đã sẵn sàng</h2>
+    <div class="feat" id="feat"></div>
+  </div></section>
+  <section class="band" style="padding-top:0"><div class="wrap">
+    <h2 class="sec" id="listTitle">Danh sách bài theo khối lớp</h2>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Khối lớp"></div>
+    <div id="list"></div>
+  </div></section>
+  <section class="band" id="mSec" hidden style="padding-top:0"><div class="wrap">
+    <h2 class="sec">Trận đấu gần đây</h2>
+    <div class="scroll"><table class="mt"><thead><tr><th>Thời gian</th><th>Lớp</th><th>Bài</th><th>Tỉ số</th><th>Thắng</th></tr></thead><tbody id="mt"></tbody></table></div>
+  </div></section>
+</main>
+<footer class="band">Bài đánh dấu “Sắp có” sẽ được bổ sung dần. · <a href="admin/">Quản trị (giáo viên)</a></footer>
+
+<dialog id="dlg"><div class="dl" id="dlc"></div></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="/config.js"></script>
+<script src="/db.js"></script>
+<script>
+{
+const GRADES=[6,7,8,9];
+const UNITS=window.DB?DB.UNITS:{6:[],7:[],8:[],9:[]};
+let LESSONS=[];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const find=(g,u)=>LESSONS.find(l=>l.grade===g&&l.unit===u);
+const gc=g=>`--gc:var(--g${g})`;
+const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase();
+const uname=(g,u,l)=>(UNITS[g]&&UNITS[g][u-1])||(l&&l.title)||'';
+let grade=8;
+
+function featured(){$('#featSec').hidden=!LESSONS.length;$('#feat').innerHTML=LESSONS.map(l=>`<article class="fc" style="${gc(l.grade)}">
+<svg viewBox="0 0 100 120" aria-hidden="true"><use href="#lx"/></svg>
+<div><h3>${esc(l.game)}</h3>
+<div class="meta"><span class="chip g">Lớp ${l.grade} · Unit ${l.unit}</span><span class="chip">${esc(l.title)}</span><span class="chip">${esc(l.players)}</span><span class="chip">${esc(l.duration)}</span></div>
+<p>${esc(l.summary)}</p>
+<div class="acts"><a class="btn" href="${esc(l.href)}">Vào bài</a><button class="btn ghost" data-rules="${esc(l.id)}">Luật chơi</button></div></div></article>`).join('')}
+
+function card(g,u,title){const l=find(g,u);
+return l?`<article class="uc on" style="${gc(g)}"><div class="num">${u}</div><div><h3>${esc(l.title||title)}</h3><div class="st">Trò chơi: ${esc(l.game)}</div></div>
+<div class="acts"><a class="btn" href="${esc(l.href)}">Vào bài</a><button class="btn ghost" data-rules="${esc(l.id)}">Luật chơi</button></div></article>`
+:`<article class="uc"><div class="num">${u}</div><h3>${esc(title)}</h3><div class="st">Sắp có</div></article>`}
+
+function tabs(){$('#tabs').innerHTML=GRADES.map(g=>{const n=LESSONS.filter(l=>l.grade===g).length;
+return `<button class="tab" role="tab" style="${gc(g)}" aria-selected="${g===grade}" data-g="${g}">Lớp ${g}<span>${n?n+' bài sẵn sàng':'Sắp có'}</span></button>`}).join('')}
+
+function list(){const q=fold($('#q').value.trim());
+if(!q){$('#tabs').hidden=false;$('#listTitle').textContent='Danh sách bài theo khối lớp';tabs();
+$('#list').innerHTML=`<div class="grid">${UNITS[grade].map((t,i)=>card(grade,i+1,t)).join('')}</div>`;return}
+$('#tabs').hidden=true;$('#listTitle').textContent='Kết quả tìm kiếm';
+const html=GRADES.map(g=>{const hits=UNITS[g].map((t,i)=>({t,u:i+1})).filter(({t,u})=>{const l=find(g,u);
+return fold(`${t} unit ${u} lop ${g} ${l?[l.title,l.game,l.summary,(l.skills||[]).join(' '),l.keywords||''].join(' '):''}`).includes(q)});
+return hits.length?`<h3 class="grp">Lớp ${g}</h3><div class="grid" style="margin-bottom:18px">${hits.map(h=>card(g,h.u,h.t)).join('')}</div>`:''}).join('');
+$('#list').innerHTML=html||'<p class="empty">Không tìm thấy bài nào. Thử từ khóa khác nhé.</p>'}
+
+function rules(id){const l=LESSONS.find(x=>x.id===id);if(!l)return;
+$('#dlc').innerHTML=`<button class="x" id="cl" aria-label="Đóng">×</button><span class="chip g" style="${gc(l.grade)};justify-self:start">Lớp ${l.grade} · Unit ${l.unit}: ${esc(l.title)}</span>
+<h2>Luật chơi: ${esc(l.game)}</h2><div class="meta"><span class="chip">${esc(l.players)}</span><span class="chip">${esc(l.duration)}</span>${(l.skills||[]).map(s=>`<span class="chip">${esc(s)}</span>`).join('')}</div>
+<ol>${(l.rules||[]).map(r=>`<li>${esc(r)}</li>`).join('')}</ol><div class="acts" style="justify-content:flex-end"><a class="btn" href="${esc(l.href)}">Bắt đầu chơi</a></div>`;
+const d=$('#dlg');if(d.showModal)d.showModal();else d.setAttribute('open','')}
+
+async function matches(){if(!window.DB||!DB.enabled)return;const rows=await DB.recentMatches(10);if(!rows.length)return;
+const name=id=>{const l=LESSONS.find(x=>x.id===id);return l?`Lớp ${l.grade} · Unit ${l.unit}`:'—'};
+const fmt=new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+$('#mt').innerHTML=rows.map(m=>{const w=m.score_a===m.score_b?'Hòa':(m.score_a>m.score_b?m.team_a:m.team_b);
+return `<tr><td>${fmt.format(new Date(m.played_at))}</td><td>${esc(m.class_name||'—')}</td><td>${esc(name(m.lesson_id))}</td><td>${esc(m.team_a)} <b>${m.score_a}</b> – <b>${m.score_b}</b> ${esc(m.team_b)}</td><td>${esc(w)}</td></tr>`}).join('');
+$('#mSec').hidden=false}
+
+function route(){const m=location.hash.match(/^#lop-(\d)$/);const g=m?+m[1]:8;grade=GRADES.includes(g)?g:8;list()}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-rules]');if(r)return rules(r.dataset.rules);
+const t=e.target.closest('[data-g]');if(t){location.hash='lop-'+t.dataset.g;return}
+if(e.target.id==='cl'||e.target===$('#dlg'))$('#dlg').close()});
+$('#tabs').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;const i=GRADES.indexOf(grade),n=GRADES[(i+(e.key==='ArrowRight'?1:3))%4];location.hash='lop-'+n;setTimeout(()=>$(`[data-g="${n}"]`)?.focus())});
+$('#q').addEventListener('input',list);
+addEventListener('hashchange',route);
+route();
+(async()=>{if(!window.DB){$('#feat').innerHTML='<p class="empty">Không tải được dữ liệu.</p>';return}
+const r=await DB.getLessons();LESSONS=r.data.map(l=>({...l,href:`play/?lesson=${encodeURIComponent(l.id)}`}));featured();route();matches()})();
+}
+</script>
+</body>
+</html>

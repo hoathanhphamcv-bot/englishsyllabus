@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quản trị bài giảng</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm back-office for one teacher; IDEA: a tidy grade book; PICTURE: the question table;
+   COLOUR and TYPE: white, ink, lì xì red for primary actions; Be Vietnam Pro, Baloo 2 for the title; LAYOUT: one column, tabs, forms in cards */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16090b);--ink:light-dark(#22090b,#f6e7d2);--soft:light-dark(#6f5852,#c9ad95);--card:light-dark(#fbf6ee,#26100f);--line:light-dark(#e6d6bf,#47262a);--red:#d4202a;--ok:#1d8a4e;--bad:#c62828}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:24px max(4vw,14px) 60px}
+h1{font:800 clamp(30px,4vw,40px)/1.1 "Baloo 2",sans-serif;margin:0;color:var(--red)}
+h2{font-size:22px;margin:0 0 12px}
+a{color:inherit}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+label{display:grid;gap:4px;font-weight:600;font-size:14px}
+input,select,textarea{font:16px "Be Vietnam Pro",sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:80px;resize:vertical}
+input[type=checkbox],input[type=radio]{width:20px;min-height:20px;accent-color:var(--red)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+button{font:inherit;cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.del{color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #f7c948;outline-offset:2px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.msg{min-height:24px;font-weight:600}.msg.ok{color:var(--ok)}.msg.err{color:var(--bad)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--soft)}
+td.n{text-align:right;white-space:nowrap}
+.trunc{max-width:440px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
+.muted{color:var(--soft)}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;border:1px solid var(--line)}
+@media(max-width:700px){.g2,.g4{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div><h1>Quản trị bài giảng</h1><a href="../" class="muted">← Về trang bài giảng</a></div><div class="row" id="who"></div></div>
+  <p class="msg" id="msg" role="status"></p>
+
+  <section id="noCfg" class="card" hidden><h2>Chưa kết nối Supabase</h2><p>Điền Project URL và Publishable key vào file <code>config.js</code> trong repo, rồi tải lại trang này.</p></section>
+
+  <form id="login" class="card" hidden style="max-width:440px">
+    <h2>Đăng nhập giáo viên</h2>
+    <div style="display:grid;gap:12px">
+      <label>Email<input type="email" id="em" autocomplete="username" required></label>
+      <label>Mật khẩu<input type="password" id="pw" autocomplete="current-password" required></label>
+      <button class="pri" type="submit">Đăng nhập</button>
+    </div>
+  </form>
+
+  <div id="app" hidden>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="lessons" aria-selected="true">Bài giảng</button>
+      <button role="tab" data-tab="questions" aria-selected="false">Câu hỏi</button>
+      <button role="tab" data-tab="matches" aria-selected="false">Kết quả trận đấu</button>
+    </div>
+
+    <section data-pane="lessons">
+      <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Danh sách bài giảng</h2><div class="row"><button id="seed" hidden>Nạp bài mẫu Lớp 8 · Unit 5</button><button class="pri" id="newL">Thêm bài mới</button></div></div>
+        <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Khối</th><th>Unit</th><th>Tên bài</th><th>Trò chơi</th><th>Câu hỏi</th><th>Hiển thị</th><th></th></tr></thead><tbody id="lt"></tbody></table></div></div>
+      <form class="card" id="lf" hidden>
+        <h2 id="lfT">Thêm bài mới</h2>
+        <div class="g4">
+          <label>Khối lớp<select id="lg"><option>6</option><option>7</option><option selected>8</option><option>9</option></select></label>
+          <label>Unit<select id="lu"></select></label>
+          <label class="full" style="grid-column:span 2">Tên bài<input id="lti" required></label>
+          <label>Tên trò chơi<input id="lga" value="Săn Lì Xì" required></label>
+          <label>Số đội / người chơi<input id="lpl" value="2 đội"></label>
+          <label>Thời lượng<input id="ldu" value="15–40 phút"></label>
+          <label style="flex-direction:row;display:flex;gap:8px;align-items:center;margin-top:24px"><input type="checkbox" id="lpu" checked>Hiển thị cho học sinh</label>
+          <label class="full">Mô tả ngắn<textarea id="lsu" rows="2"></textarea></label>
+          <label class="full">Kỹ năng (cách nhau bởi dấu phẩy)<input id="lsk" value="Từ vựng, Ngữ pháp"></label>
+          <label class="full">Từ khóa tìm kiếm<input id="lkw"></label>
+          <label class="full">Luật chơi (mỗi dòng một ý)<textarea id="lru" rows="6"></textarea></label>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="pri" type="submit">Lưu bài</button><button type="button" id="lfC">Hủy</button><span class="muted" id="lid"></span></div>
+      </form>
+    </section>
+
+    <section data-pane="questions" hidden>
+      <div class="card"><div class="row" style="justify-content:space-between"><label style="min-width:260px">Chọn bài<select id="ql"></select></label><button class="pri" id="newQ">Thêm câu hỏi</button></div>
+        <div class="scroll" style="margin-top:12px"><table><thead><tr><th>#</th><th>Loại</th><th>Điểm</th><th>Nội dung</th><th>Đáp án</th><th></th></tr></thead><tbody id="qt"></tbody></table></div></div>
+      <form class="card" id="qf" hidden>
+        <h2 id="qfT">Thêm câu hỏi</h2>
+        <div class="g4">
+          <label>Loại<select id="qk"><option value="mcq">Trắc nghiệm A–D</option></select></label>
+          <label>Nhóm<select id="qc"><option value="vocab">Từ vựng</option><option value="ctx">Từ vựng trong câu</option><option value="form">Từ loại</option><option value="gram">Ngữ pháp & giới từ</option><option value="para">Câu đồng nghĩa</option><option value="read">Đọc hiểu</option><option value="pron">Phát âm</option></select></label>
+          <label>Điểm<select id="qp"><option>100</option><option selected>200</option><option>300</option></select></label>
+          <label>Thứ tự<input type="number" id="qpos" min="0" step="1"></label>
+          <label class="full">Câu hỏi (dùng ______ cho chỗ trống)<textarea id="qq" rows="2"></textarea></label>
+          <div class="full" id="qopts" style="display:grid;gap:8px"></div>
+          <label class="full">Giải thích (hiện sau khi trả lời)<textarea id="qe" rows="2"></textarea></label>
+          <label>Số câu trong phiếu<input type="number" id="qn" min="1"></label>
+          <label>Nhãn đoạn văn<input id="qpl" placeholder="A"></label>
+          <label class="full">Đoạn văn (cho câu đọc hiểu, ghi số chỗ trống dạng (29) ______)<textarea id="qps" rows="3"></textarea></label>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="pri" type="submit">Lưu câu hỏi</button><button type="button" id="qfC">Hủy</button></div>
+      </form>
+    </section>
+
+    <section data-pane="matches" hidden>
+      <div class="card"><h2>Kết quả trận đấu</h2>
+        <div class="scroll"><table><thead><tr><th>Thời gian</th><th>Lớp</th><th>Bài</th><th>Đội 1</th><th class="n">Điểm</th><th>Đội 2</th><th class="n">Điểm</th><th></th></tr></thead><tbody id="mt"></tbody></table></div></div>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="/config.js"></script>
+<script src="/db.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sb=window.DB&&DB.sb;const UNITS=window.DB?DB.UNITS:{};
+const CAT={vocab:'Từ vựng',ctx:'Từ vựng trong câu',form:'Từ loại',gram:'Ngữ pháp',para:'Đồng nghĩa',read:'Đọc hiểu',pron:'Phát âm',speak:'Nói'};
+let lessons=[],qs=[],editL=null,editQ=null;
+const say=(t,k)=>{const m=$('#msg');m.textContent=t||'';m.className='msg '+(k||'')};
+async function run(p,okMsg){const {data,error}=await p;if(error){say('Lỗi: '+error.message,'err');throw error}if(okMsg)say(okMsg,'ok');return data}
+const lid=(g,u)=>`lop${g}-unit${String(u).padStart(2,'0')}`;
+
+/* auth */
+async function boot(){if(!sb){$('#noCfg').hidden=false;return}
+ const {data:{session}}=await sb.auth.getSession();show(session);
+ sb.auth.onAuthStateChange((_e,s)=>show(s))}
+function show(s){$('#login').hidden=!!s;$('#app').hidden=!s;
+ $('#who').innerHTML=s?`<span class="muted">${esc(s.user.email)}</span><button id="out">Đăng xuất</button>`:'';
+ if(s&&!lessons.length)loadLessons()}
+$('#login').addEventListener('submit',async e=>{e.preventDefault();say('Đang đăng nhập…');
+ const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
+ if(error)say('Đăng nhập không thành công: '+error.message,'err');else{say('');$('#pw').value=''}});
+document.addEventListener('click',async e=>{if(e.target.id==='out'){await sb.auth.signOut();lessons=[];say('Đã đăng xuất.','ok')}});
+
+/* tabs */
+$$('[data-tab]').forEach(b=>b.addEventListener('click',()=>{$$('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
+ $$('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==b.dataset.tab);if(b.dataset.tab==='matches')loadMatches();if(b.dataset.tab==='questions')loadQs()}));
+
+/* lessons */
+async function loadLessons(){lessons=await run(sb.from('lessons').select('*, questions(count)').order('grade').order('unit'));
+ $('#seed').hidden=lessons.some(l=>l.id==='lop8-unit05');
+ $('#lt').innerHTML=lessons.map(l=>`<tr><td>${l.grade}</td><td>${l.unit}</td><td>${esc(l.title)}</td><td>${esc(l.game)}</td><td class="n">${l.questions?.[0]?.count??0}</td><td>${l.published?'<span class="pill">Hiện</span>':'<span class="pill muted">Ẩn</span>'}</td>
+ <td class="row" style="flex-wrap:nowrap"><button data-el="${esc(l.id)}">Sửa</button><a href="../play/?lesson=${encodeURIComponent(l.id)}" target="_blank" rel="noopener"><button tabindex="-1">Chơi thử</button></a><button class="del" data-dl="${esc(l.id)}">Xóa</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Chưa có bài nào. Bấm “Nạp bài mẫu” hoặc “Thêm bài mới”.</td></tr>';
+ $('#ql').innerHTML=lessons.map(l=>`<option value="${esc(l.id)}">Lớp ${l.grade} · Unit ${l.unit}: ${esc(l.title)}</option>`).join('')}
+function fillUnits(){const g=+$('#lg').value;$('#lu').innerHTML=(UNITS[g]||[]).map((t,i)=>`<option value="${i+1}">${i+1}. ${esc(t)}</option>`).join('')}
+$('#lg').addEventListener('change',()=>{fillUnits();syncTitle()});$('#lu').addEventListener('change',syncTitle);
+function syncTitle(){if(editL)return;const g=+$('#lg').value,u=+$('#lu').value;$('#lti').value=(UNITS[g]||[])[u-1]||'';$('#lid').textContent='Mã bài: '+lid(g,u)}
+function openL(l){editL=l||null;$('#lf').hidden=false;$('#lfT').textContent=l?'Sửa bài giảng':'Thêm bài mới';
+ $('#lg').value=l?l.grade:8;fillUnits();$('#lu').value=l?l.unit:1;$('#lg').disabled=$('#lu').disabled=!!l;
+ $('#lti').value=l?l.title:'';$('#lga').value=l?l.game:'Săn Lì Xì';$('#lpl').value=l?l.players||'':'2 đội';$('#ldu').value=l?l.duration||'':'15–40 phút';
+ $('#lpu').checked=l?l.published:true;$('#lsu').value=l?l.summary||'':'';$('#lsk').value=l?(l.skills||[]).join(', '):'Từ vựng, Ngữ pháp';$('#lkw').value=l?l.keywords||'':'';
+ $('#lru').value=l?(l.rules||[]).join('\n'):DB.FALLBACK.lessons[0].rules.join('\n');if(!l)syncTitle();else $('#lid').textContent='Mã bài: '+l.id;$('#lti').focus()}
+$('#newL').addEventListener('click',()=>openL());$('#lfC').addEventListener('click',()=>{$('#lf').hidden=true;editL=null});
+$('#lf').addEventListener('submit',async e=>{e.preventDefault();const g=+$('#lg').value,u=+$('#lu').value;
+ const row={id:editL?editL.id:lid(g,u),grade:g,unit:u,title:$('#lti').value.trim(),game:$('#lga').value.trim()||'Săn Lì Xì',game_type:'lixi',players:$('#lpl').value.trim(),duration:$('#ldu').value.trim(),
+  published:$('#lpu').checked,summary:$('#lsu').value.trim(),skills:$('#lsk').value.split(',').map(s=>s.trim()).filter(Boolean),keywords:$('#lkw').value.trim(),
+  rules:$('#lru').value.split('\n').map(s=>s.trim()).filter(Boolean),updated_at:new Date().toISOString()};
+ if(!editL&&lessons.some(l=>l.id===row.id)){say('Bài này đã có trong danh sách. Hãy bấm “Sửa” ở dòng tương ứng.','err');return}
+ await run(sb.from('lessons').upsert(row),'Đã lưu bài giảng.');$('#lf').hidden=true;editL=null;loadLessons()});
+$('#lt').addEventListener('click',async e=>{const ed=e.target.closest('[data-el]'),dl=e.target.closest('[data-dl]');
+ if(ed)openL(lessons.find(l=>l.id===ed.dataset.el));
+ if(dl&&confirm('Xóa bài này cùng toàn bộ câu hỏi của nó? Không thể hoàn tác.')){await run(sb.from('lessons').delete().eq('id',dl.dataset.dl),'Đã xóa bài.');loadLessons()}});
+$('#seed').addEventListener('click',async()=>{const L=DB.FALLBACK.lessons[0];say('Đang nạp bài mẫu…');
+ await run(sb.from('lessons').upsert({...L}));
+ const rows=DB.FALLBACK.questions[L.id].map(q=>({...q,lesson_id:L.id}));
+ await run(sb.from('questions').insert(rows),`Đã nạp bài mẫu với ${rows.length} câu hỏi.`);loadLessons()});
+
+/* questions */
+function optsHTML(o,a){return [0,1,2,3].map(i=>`<label class="opt"><input type="radio" name="qa" value="${i}" ${a===i?'checked':''} aria-label="Đáp án đúng ${'ABCD'[i]}"><input id="qo${i}" placeholder="Phương án ${'ABCD'[i]}" value="${esc(o?.[i]??'')}"></label>`).join('')+'<span class="muted" style="font-size:13px">Chọn nút tròn bên cạnh phương án đúng.</span>'}
+async function loadQs(){const id=$('#ql').value;if(!id){$('#qt').innerHTML='';return}
+ qs=await run(sb.from('questions').select('*').eq('lesson_id',id).order('position').order('id'));
+ $('#qt').innerHTML=qs.map((q,i)=>`<tr><td class="n">${q.worksheet_no?('Câu '+q.worksheet_no):(i+1)}</td><td>${esc(CAT[q.category]||q.category)}</td><td class="n">${q.points}</td><td><div class="trunc" title="${esc(q.prompt||q.passage)}">${esc(q.prompt||('Đoạn văn '+(q.passage_label||'')+': '+(q.passage||'')))}</div></td><td>${q.kind==='speak'?'<span class="muted">GV chấm</span>':esc('ABCD'[q.answer]+'. '+(q.options?.[q.answer]??''))}</td>
+ <td class="row" style="flex-wrap:nowrap"><button data-eq="${q.id}">Sửa</button><button class="del" data-dq="${q.id}">Xóa</button></td></tr>`).join('')||'<tr><td colspan="6" class="muted">Bài này chưa có câu hỏi.</td></tr>'}
+$('#ql').addEventListener('change',loadQs);
+function kindUI(){const sp=$('#qk').value==='speak';$('#qopts').hidden=sp;if(sp)$('#qc').value='speak'}
+$('#qk').addEventListener('change',kindUI);
+function openQ(q){editQ=q||null;$('#qf').hidden=false;$('#qfT').textContent=q?'Sửa câu hỏi':'Thêm câu hỏi';
+ $('#qk').value=q?q.kind:'mcq';$('#qc').value=q?q.category:'vocab';$('#qp').value=String(q?q.points:200);$('#qpos').value=q?q.position:(qs.reduce((m,x)=>Math.max(m,x.position),0)+1);
+ $('#qq').value=q?q.prompt||'':'';$('#qopts').innerHTML=optsHTML(q&&q.options,q?q.answer:0);$('#qe').value=q?q.explanation||'':'';
+ $('#qn').value=q&&q.worksheet_no||'';$('#qpl').value=q&&q.passage_label||'';$('#qps').value=q&&q.passage||'';kindUI();$('#qq').focus()}
+$('#newQ').addEventListener('click',()=>{if(!$('#ql').value){say('Hãy tạo bài giảng trước.','err');return}openQ()});
+$('#qfC').addEventListener('click',()=>{$('#qf').hidden=true;editQ=null});
+$('#qf').addEventListener('submit',async e=>{e.preventDefault();const kind=$('#qk').value;
+ const row={lesson_id:$('#ql').value,kind,category:$('#qc').value,points:+$('#qp').value,position:+$('#qpos').value||0,prompt:$('#qq').value.trim(),explanation:$('#qe').value.trim(),
+  worksheet_no:+$('#qn').value||null,passage_label:$('#qpl').value.trim()||null,passage:$('#qps').value.trim()||null,options:null,answer:null};
+ if(kind==='mcq'){row.options=[0,1,2,3].map(i=>$('#qo'+i).value.trim());const a=document.querySelector('input[name=qa]:checked');row.answer=a?+a.value:null;
+  if(row.options.some(o=>!o)||row.answer===null){say('Câu trắc nghiệm cần đủ 4 phương án và một đáp án đúng.','err');return}
+  if(!row.prompt&&!row.passage){say('Hãy nhập câu hỏi hoặc đoạn văn.','err');return}}
+ else if(!row.prompt){say('Hãy nhập nội dung thử thách.','err');return}
+ if(editQ)await run(sb.from('questions').update(row).eq('id',editQ.id),'Đã lưu câu hỏi.');else await run(sb.from('questions').insert(row),'Đã thêm câu hỏi.');
+ $('#qf').hidden=true;editQ=null;loadQs()});
+$('#qt').addEventListener('click',async e=>{const ed=e.target.closest('[data-eq]'),dl=e.target.closest('[data-dq]');
+ if(ed)openQ(qs.find(q=>q.id==ed.dataset.eq));
+ if(dl&&confirm('Xóa câu hỏi này?')){await run(sb.from('questions').delete().eq('id',dl.dataset.dq),'Đã xóa câu hỏi.');loadQs()}});
+
+/* matches */
+async function loadMatches(){const rows=await run(sb.from('matches').select('*').order('played_at',{ascending:false}).limit(200));
+ const fmt=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short'});
+ $('#mt').innerHTML=rows.map(m=>`<tr><td>${fmt.format(new Date(m.played_at))}</td><td>${esc(m.class_name||'—')}</td><td>${esc(m.lesson_id||'—')}</td><td>${esc(m.team_a)}</td><td class="n">${m.score_a}</td><td>${esc(m.team_b)}</td><td class="n">${m.score_b}</td><td><button class="del" data-dm="${m.id}">Xóa</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">Chưa có trận đấu nào được lưu.</td></tr>'}
+$('#mt').addEventListener('click',async e=>{const d=e.target.closest('[data-dm]');if(d&&confirm('Xóa kết quả trận này?')){await run(sb.from('matches').delete().eq('id',d.dataset.dm),'Đã xóa.');loadMatches()}});
+
+boot();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+'use client';
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { sb, must } from '@/lib/supabase';
+import { useLoad } from '@/lib/useLoad';
+import { fmtDate } from '@/lib/util';
+import { blankSection, countItems, newTestId, type Test } from '@/lib/kiemtra';
+import { Loading, Msg } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { OwnerChip, loadNames, useMe } from '@/components/Auth';
+
+type Stat = { test_id: string; finished_at: string | null };
+
+export default function TestAdmin() {
+  const router = useRouter();
+  const me = useMe();
+  const { data, error, reload } = useLoad(async () => {
+    const [tests, atts, names] = await Promise.all([
+      must(sb.from('tests').select('*').order('created_at', { ascending: false })),
+      must(sb.from('test_attempts').select('test_id,finished_at').limit(5000)),
+      loadNames(),
+    ]);
+    return { tests: tests as Test[], atts: atts as Stat[], names };
+  }, []);
+  const [msg, setMsg] = useState<{ text: string; kind?: 'ok' | 'err' }>({ text: '' });
+  const [busy, setBusy] = useState(false);
+
+  if (error) return <main className="wrap page"><Msg text={/tests|relation|schema cache/i.test(error) ? 'Chưa có bảng bài kiểm tra trên Supabase. Thầy/cô chạy file supabase/011_kiem_tra.sql trong SQL Editor một lần rồi tải lại trang.' : error} kind="err" /></main>;
+  if (!data) return <main className="wrap page"><Loading /></main>;
+  const { tests, atts, names } = data;
+  const count = (id: string) => ({ done: atts.filter(a => a.test_id === id && a.finished_at).length, doing: atts.filter(a => a.test_id === id && !a.finished_at).length });
+
+  const create = async () => {
+    setBusy(true);
+    const id = newTestId();
+    const { error: e } = await sb.from('tests').insert({ id, title: 'Bài kiểm tra mới', subtitle: '', intro: '', sections: [blankSection('choose')], is_open: false });
+    setBusy(false);
+    if (e) return setMsg({ text: e.message, kind: 'err' });
+    router.push(`/soan/kiem-tra/${id}`);
+  };
+  const toggle = async (t: Test) => {
+    const { error: e } = await sb.from('tests').update({ is_open: !t.is_open, updated_at: new Date().toISOString() }).eq('id', t.id);
+    setMsg(e ? { text: e.message, kind: 'err' } : { text: t.is_open ? `Đã đóng “${t.title}”.` : `Đã mở “${t.title}” cho học sinh.`, kind: 'ok' }); reload();
+  };
+  const copy = async (t: Test) => {
+    const id = newTestId();
+    const { error: e } = await sb.from('tests').insert({ id, title: (t.title + ' (bản sao)').slice(0, 120), subtitle: t.subtitle, intro: t.intro, cover_url: t.cover_url, sections: t.sections, is_open: false, show_board: t.show_board });
+    setMsg(e ? { text: e.message, kind: 'err' } : { text: 'Đã nhân bản — bản sao đang đóng, sửa xong thì mở.', kind: 'ok' }); reload();
+  };
+  const del = async (t: Test) => {
+    const c = count(t.id);
+    if (!confirm(`Xóa bài “${t.title}”${c.done + c.doing ? ` và ${c.done + c.doing} lượt làm của học sinh` : ''}? Không khôi phục được.`)) return;
+    const { error: e } = await sb.from('tests').delete().eq('id', t.id);
+    setMsg(e ? { text: e.message, kind: 'err' } : { text: 'Đã xóa.', kind: 'ok' }); reload();
+  };
+
+  return (
+    <main className="wrap page stack">
+      <div className="kt-head-row">
+        <div>
+          <p className="eyebrow" style={{ margin: 0 }}>Quản lý</p>
+          <h1 style={{ margin: '2px 0 0' }}>Bài <em>kiểm tra</em></h1>
+          <p className="muted" style={{ margin: '6px 0 0' }}>Soạn đề, mở/đóng cho học sinh và xem kết quả từng em.</p>
+        </div>
+        <button className="btn" onClick={create} disabled={busy}><Icon name="plus" size={18} />Tạo bài kiểm tra</button>
+      </div>
+      <Msg text={msg.text} kind={msg.kind} />
+      {!tests.length && <p className="card muted">Chưa có bài kiểm tra nào. Bấm “Tạo bài kiểm tra” để bắt đầu.</p>}
+      <div className="kt-admin-list">
+        {tests.map(t => {
+          const c = count(t.id);
+          return (
+            <article key={t.id} className={'kt-admin-card' + (t.is_open ? ' open' : '')}>
+              <div className="kt-admin-main">
+                {t.cover_url ? <img className="kt-thumb" src={t.cover_url} alt="" /> : <span className="gbadge t-quiz"><Icon name="check" size={22} /></span>}
+                <div style={{ minWidth: 0 }}>
+                  <h3><Link href={`/soan/kiem-tra/${t.id}`}>{t.title}</Link></h3>
+                  <p className="muted"><OwnerChip owner={t.owner_id} names={names} /> {[t.subtitle, `${t.sections.length} phần · ${countItems(t)} câu`, t.updated_at || t.created_at ? 'sửa ' + fmtDate(t.updated_at || t.created_at) : ''].filter(Boolean).join(' · ')}</p>
+                </div>
+              </div>
+              <div className="kt-admin-stats">
+                <span><b>{c.done}</b> đã nộp</span>
+                <span><b>{c.doing}</b> đang làm</span>
+              </div>
+              <label className="kt-switch" title="Cho học sinh vào làm">
+                <input type="checkbox" checked={t.is_open} disabled={!me?.canEdit(t.owner_id)} onChange={() => toggle(t)} />
+                <span>{t.is_open ? 'Đang mở' : 'Đã đóng'}</span>
+              </label>
+              <div className="kt-admin-acts">
+                <Link className="btn small" href={`/soan/kiem-tra/${t.id}`}><Icon name={me?.canEdit(t.owner_id) ? 'edit' : 'eye'} size={15} />{me?.canEdit(t.owner_id) ? 'Soạn đề' : 'Xem đề'}</Link>
+                <Link className="btn ghost small" href={`/soan/kiem-tra/${t.id}/ket-qua`}><Icon name="quiz" size={15} />Kết quả</Link>
+                <button className="icon-btn" onClick={() => copy(t)} title="Nhân bản" aria-label={`Nhân bản ${t.title}`}><Icon name="copy" size={16} /></button>
+                {me?.canEdit(t.owner_id) && <button className="icon-btn" onClick={() => del(t)} title="Xóa" aria-label={`Xóa ${t.title}`}><Icon name="trash" size={16} /></button>}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </main>
+  );
+}
