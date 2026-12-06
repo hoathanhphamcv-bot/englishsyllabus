@@ -45,6 +45,7 @@ const P: Record<string, React.ReactNode> = {
   board: <><rect x="3" y="3.5" width="18" height="12.5" rx="1.5" /><path d="M7.5 20.5 9 16M16.5 20.5 15 16" /><path d="M6.5 7.5h7M6.5 10.5h4.5" /><path d="M16 12.5h2" /></>,
   wordimp: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="m8.3 12 1.3 5 1.9-3.6 1.9 3.6 1.3-5" /></>,
   aplus: <><path d="M6 3h9l4 4v14H6z" /><path d="M15 3v4h4" /><path d="m8.5 17 2.2-6.5 2.2 6.5M9.2 15h3" /><path d="M16 11.5v3.5M14.3 13.2h3.4" /></>,
+  catalog: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 8.5h.01M7 12h.01M7 15.5h.01M10.5 8.5H17M10.5 12H17M10.5 15.5H17" /></>,
   gradcap: <><path d="M2 9.5 12 5l10 4.5-10 4.5z" /><path d="M6 11.3V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.7" /><path d="M22 9.5v5" /></>,
   trophy: <><path d="M8 4h8v5.5a4 4 0 0 1-8 0z" /><path d="M8 6H5.2a3 3 0 0 0 3 4.2M16 6h2.8a3 3 0 0 1-3 4.2" /><path d="M12 13.5V16M9 20.5h6M10 16h4l.5 4.5h-5z" /></>,
   teacher: <><circle cx="7.5" cy="8.5" r="2.6" /><path d="M3 20.5v-2.7a4.5 4.5 0 0 1 9 0v2.7" /><path d="M10.5 4h10.5v9.5h-6" /><path d="m11 12 3.2-2.2" /></>,

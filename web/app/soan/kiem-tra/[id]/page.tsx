@@ -15,6 +15,7 @@ import { Icon } from '@/components/Icon';
 import { MediaField } from '@/components/Media';
 import { KtHead } from '@/components/KtHead';
 import { useMe } from '@/components/Auth';
+import type { Grade } from '@/lib/types';
 
 const KINDS: TestKind[] = ['choose', 'write', 'order'];
 const KIND_HELP: Record<TestKind, string> = {
@@ -58,6 +59,7 @@ export default function TestEditor() {
   const { id } = useParams<{ id: string }>();
   const me = useMe();
   const { data, error } = useLoad(async () => (await must(sb.from('tests').select('*').eq('id', id).maybeSingle())) as Test | null, [id]);
+  const { data: grades } = useLoad(async () => (await must(sb.from('grades').select('*').order('sort_order').order('name'))) as Grade[], []);
   const [t, setT] = useState<Test | null>(null);
   const [dirty, setDirty] = useState(false);
   const [sel, setSel] = useState<'info' | number>('info');
@@ -117,7 +119,7 @@ export default function TestEditor() {
     }));
     const { error: e } = await sb.from('tests').update({
       title: t.title.trim(), subtitle: t.subtitle.trim(), intro: t.intro.trim(), cover_url: t.cover_url || null,
-      sections: clean, is_open: t.is_open, show_board: t.show_board, settings: st, updated_at: new Date().toISOString(),
+      sections: clean, is_open: t.is_open, show_board: t.show_board, settings: st, grade_id: t.grade_id || null, unit: t.unit || null, updated_at: new Date().toISOString(),
     }).eq('id', t.id);
     setSaving(false);
     if (e) return setMsg({ text: 'Lưu không thành công: ' + e.message, kind: 'err' });
@@ -176,6 +178,16 @@ export default function TestEditor() {
               <h2>Thông tin chung</h2>
               <label className="f">Tên bài kiểm tra<input className="in" value={t.title} maxLength={120} onChange={e => set({ title: e.target.value })} /></label>
               <div className="g2">
+                <label className="f">Khối lớp
+                  <select className="in" value={t.grade_id || ''} onChange={e => set({ grade_id: e.target.value || null })}>
+                    <option value="">— Chưa xếp khối —</option>
+                    {(grades || []).map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </select>
+                </label>
+                <label className="f">Unit (không bắt buộc)
+                  <input className="in" type="number" min={1} max={20} value={t.unit || ''} placeholder="Ví dụ: 5"
+                    onChange={e => { const n = Math.round(Number(e.target.value)); set({ unit: n >= 1 && n <= 20 ? n : null }); }} />
+                </label>
                 <label className="f">Dòng nhỏ phía trên (ví dụ: UNIT 4 · WRITING 1)<input className="in" value={t.subtitle} maxLength={80} onChange={e => set({ subtitle: e.target.value })} /></label>
                 <label className="f">Lời giới thiệu<input className="in" value={t.intro} maxLength={400} onChange={e => set({ intro: e.target.value })} /></label>
               </div>

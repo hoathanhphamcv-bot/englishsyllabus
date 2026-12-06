@@ -1,6 +1,7 @@
 'use client';
 /* Khung chơi chung (GameShell): đội, điểm, lượt, đồng hồ, âm thanh, toàn màn hình, hoàn tác, màn kết quả.
    Mỗi template chỉ viết phần bàn chơi (Board) và nhận `api` từ khung. */
+import { ClassInput } from '@/components/ClassInput';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { QKind, TeamScore } from '@/lib/types';
@@ -238,7 +239,7 @@ export function GameShell({ def, title, subtitle, rules, items, initial, backHre
             </div>
           </>}
           <div className="g-names">
-            {def.teamsMax > 0 && <label className="f">Tên lớp (không bắt buộc)<input className="in" maxLength={30} placeholder="Ví dụ: 8A1" value={cls} onChange={e => setCls(e.target.value)} /></label>}
+            {def.teamsMax > 0 && <label className="f">Tên lớp (không bắt buộc)<ClassInput className="in" maxLength={30} placeholder="Ví dụ: 8A1" value={cls} onChange={e => setCls(e.target.value)} /></label>}
             {def.usesTimer && <label className="f">Thời gian mỗi câu
               <select className="in" value={settings.time} onChange={e => setSettings(s => ({ ...s, time: +e.target.value }))}>
                 {[10, 15, 20, 30, 45, 60].map(n => <option key={n} value={n}>{n} giây</option>)}<option value={0}>Không giới hạn</option>

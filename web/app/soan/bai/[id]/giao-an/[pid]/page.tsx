@@ -1,4 +1,5 @@
 'use client';
+import { ClassInput } from '@/components/ClassInput';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -92,7 +93,7 @@ export default function PlanEditor() {
       <section className="card stack">
         <div className="g4">
           <label className="f" style={{ gridColumn: 'span 2' }}>Tên giáo án<input className="in" value={f.title} onChange={e => set({ title: e.target.value })} /></label>
-          <label className="f">Lớp<input className="in" value={f.class_name} onChange={e => set({ class_name: e.target.value })} placeholder="8A1" maxLength={30} /></label>
+          <label className="f">Lớp<ClassInput className="in" value={f.class_name} onChange={e => set({ class_name: e.target.value })} placeholder="8A1" maxLength={30} /></label>
           <label className="f">Thời lượng tiết<select className="in" value={f.minutes} onChange={e => set({ minutes: +e.target.value })}>{[35, 40, 45, 50, 60, 90].map(n => <option key={n} value={n}>{n} phút</option>)}</select></label>
           <label className="f full">Mục tiêu (mỗi dòng một mục tiêu)<textarea className="in" rows={3} value={f.objectives} onChange={e => set({ objectives: e.target.value })} placeholder={'Nhớ và dùng đúng 20 từ vựng về ngày Tết\nLàm đúng câu trắc nghiệm ngữ pháp của Unit 5'} /></label>
           <label className="row full" style={{ fontWeight: 600 }}><input type="checkbox" checked={f.published} onChange={e => set({ published: e.target.checked })} />Hiện giáo án này ở trang bài (chỉ giáo viên thấy nút Dạy)</label>

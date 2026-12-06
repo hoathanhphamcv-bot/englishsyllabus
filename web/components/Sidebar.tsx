@@ -14,6 +14,7 @@ export const HIDE_SIDE = /^\/(play|day|luyen|in\/|kiem-tra\/)/;
 type Item = { href: string; label: string; icon: string; c: string };
 const MAIN: Item[] = [
   { href: '/', label: 'Trang chủ', icon: 'school', c: '#92dcff' },
+  { href: '/tro-choi', label: 'Trò chơi', icon: 'play', c: '#b8fb79' },
   { href: '/mau', label: 'Mẫu trò chơi', icon: 'puzzle', c: '#ffb3c7' },
   { href: '/kiem-tra', label: 'Kiểm tra', icon: 'exam', c: '#ffd36b' },
 ];
@@ -22,6 +23,7 @@ const TEACH: Item[] = [
   { href: '/soan/nhap-word', label: 'Nhập từ Word', icon: 'wordimp', c: '#8fb4ff' },
   { href: '/soan/kiem-tra', label: 'Bài kiểm tra', icon: 'aplus', c: '#ffd36b' },
   { href: '/soan/khoi', label: 'Khối lớp', icon: 'gradcap', c: '#c9b6ff' },
+  { href: '/soan/danh-muc', label: 'Danh mục', icon: 'catalog', c: '#9be7ff' },
   { href: '/soan/ket-qua', label: 'Kết quả trận', icon: 'trophy', c: '#ffbf80' },
 ];
 const ACC: Item = { href: '/soan/tai-khoan', label: 'Tài khoản GV', icon: 'teacher', c: '#7fe0c4' };

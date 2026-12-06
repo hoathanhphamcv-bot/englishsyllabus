@@ -1,4 +1,5 @@
 'use client';
+import { ClassInput } from '@/components/ClassInput';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -196,7 +197,7 @@ function Entry({ test, onStart }: { test: Test; onStart: (r: Run) => void }) {
           </p>
           <form className="kt-entry" onSubmit={go}>
             <label className="f">Name (Tên)<input className="in" value={name} onChange={e => setName(e.target.value)} maxLength={60} autoComplete="off" required /></label>
-            <label className="f">Class (Lớp)<input className="in" value={cls} onChange={e => setCls(e.target.value)} maxLength={40} autoComplete="off" required /></label>
+            <label className="f">Class (Lớp)<ClassInput className="in" value={cls} onChange={e => setCls(e.target.value)} maxLength={40} required /></label>
             <button className="btn kt-go" disabled={busy}><Icon name="play" size={18} />{busy ? 'Đang vào…' : 'Bắt đầu làm bài'}</button>
             {test.show_board && <small className="muted">Tên, lớp, điểm và thời gian hoàn thành sẽ hiện trên bảng xếp hạng.</small>}
             {err && <p className="msg err" role="status">{err}</p>}

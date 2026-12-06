@@ -7,6 +7,7 @@ import { NavAccount } from './NavAccount';
 
 const LINKS = [
   { href: '/', label: 'Trang chủ' },
+  { href: '/tro-choi', label: 'Trò chơi' },
   { href: '/mau', label: 'Mẫu trò chơi' },
   { href: '/kiem-tra', label: 'Kiểm tra' },
   { href: '/soan', label: 'Soạn bài' },

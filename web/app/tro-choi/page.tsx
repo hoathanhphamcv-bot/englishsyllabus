@@ -1,0 +1,100 @@
+'use client';
+import { useState } from 'react';
+import Link from 'next/link';
+import { sb, must, configured } from '@/lib/supabase';
+import { useLoad } from '@/lib/useLoad';
+import { fold } from '@/lib/util';
+import type { Game, Grade, Lesson, Template } from '@/lib/types';
+import { Loading, Msg, NotConfigured, RulesDialog } from '@/components/ui';
+import { GameBadge, Icon } from '@/components/Icon';
+import { GradeTabs, gradeKeyOf, useGradeParam } from '@/components/GradeTabs';
+import { useMe } from '@/components/Auth';
+
+type Data = { grades: Grade[]; lessons: Lesson[]; games: Game[]; templates: Template[] };
+
+/** Tất cả trò chơi đã soạn, chia theo khối lớp → Unit */
+export default function GamesByGrade() {
+  const me = useMe();
+  const { data, error } = useLoad<Data>(async () => {
+    const [grades, lessons, games, templates] = await Promise.all([
+      must(sb.from('grades').select('*').order('sort_order').order('name')),
+      must(sb.from('lessons').select('id,grade_id,unit,title,summary,topic_tags,published').order('unit')),
+      must(sb.from('games').select('*').eq('published', true).order('created_at')),
+      must(sb.from('game_templates').select('*').order('sort_order')),
+    ]);
+    return { grades, lessons, games, templates } as Data;
+  }, []);
+  const [khoi, setKhoi] = useGradeParam();
+  const [tpl, setTpl] = useState('');
+  const [q, setQ] = useState('');
+  const [rules, setRules] = useState<Game | null>(null);
+
+  if (!configured) return <main className="wrap page"><NotConfigured /></main>;
+  if (error) return <main className="wrap page"><Msg text={error} kind="err" /></main>;
+  if (!data) return <main className="wrap page"><Loading /></main>;
+  const { grades, templates } = data;
+  const lessonById = new Map(data.lessons.map(l => [l.id, l]));
+  // chỉ trò chơi của bài đang hiện (bài ẩn thì khách không đọc được bài nên bỏ qua)
+  const games = data.games.filter(g => lessonById.has(g.lesson_id) && (lessonById.get(g.lesson_id)!.published || me));
+  const keyOf = (g: Game) => gradeKeyOf(lessonById.get(g.lesson_id)?.grade_id, grades);
+  const tplName = (k: string) => templates.find(t => t.key === k)?.name || k;
+  const fq = fold(q.trim());
+  const match = (g: Game) => (!tpl || g.template_key === tpl) && (!fq || fold(`${g.title} ${tplName(g.template_key)} ${lessonById.get(g.lesson_id)?.title} unit ${lessonById.get(g.lesson_id)?.unit}`).includes(fq));
+  const shown = games.filter(g => (!khoi || keyOf(g) === khoi) && match(g));
+  const count = (k: string) => games.filter(g => (!k || keyOf(g) === k) && match(g)).length;
+  const groups = [...grades.map(g => ({ key: g.id, grade: g as Grade | null })), { key: 'none', grade: null }]
+    .map(x => ({ ...x, games: shown.filter(g => keyOf(g) === x.key) })).filter(x => x.games.length);
+  const usedTpl = [...new Set(games.map(g => g.template_key))];
+
+  return (
+    <main className="wrap page stack">
+      <div>
+        <p className="eyebrow" style={{ margin: 0 }}>Học tập</p>
+        <h1 style={{ margin: '2px 0 0' }}>Trò <em>chơi</em></h1>
+        <p className="muted" style={{ margin: '6px 0 0' }}>Các trò chơi đã soạn theo từng khối lớp và Unit. Bấm Chơi để chiếu lên màn hình.</p>
+      </div>
+      <GradeTabs grades={grades} count={count} value={khoi} onChange={setKhoi} />
+      <div className="dm-tools">
+        <label className="f">Tìm<input className="in" value={q} onChange={e => setQ(e.target.value)} placeholder="Tên trò chơi, bài, Unit…" /></label>
+        <label className="f">Mẫu trò chơi<select className="in" value={tpl} onChange={e => setTpl(e.target.value)}><option value="">Tất cả mẫu</option>{usedTpl.map(k => <option key={k} value={k}>{tplName(k)}</option>)}</select></label>
+      </div>
+      {!groups.length && <p className="empty">{games.length ? 'Không có trò chơi nào khớp bộ lọc.' : 'Chưa có trò chơi nào.'}</p>}
+      {groups.map(G => {
+        const units = [...new Set(G.games.map(g => lessonById.get(g.lesson_id)!.unit))].sort((a, b) => a - b);
+        return (
+          <section key={G.key} className="gg-sec" style={G.grade ? { ['--gc' as string]: G.grade.color } : undefined}>
+            {(!khoi || groups.length > 1) && (
+              <div className="sec-title gg-head">
+                <h2>{G.grade ? <Link href={`/k/${G.grade.id}`}><span className="gt-dot">{G.grade.short}</span>{G.grade.name}</Link> : 'Chưa xếp khối'}</h2>
+                <span className="muted">{G.games.length} trò chơi</span>
+              </div>
+            )}
+            {units.map(u => {
+              const list = G.games.filter(g => lessonById.get(g.lesson_id)!.unit === u);
+              const lessonsOfUnit = [...new Set(list.map(g => g.lesson_id))];
+              return (
+                <div key={u} className="gg-unit">
+                  <h3 className="gg-unit-h">Unit {u}{lessonsOfUnit.map(lid => <Link key={lid} href={`/b/${lid}`} className="gg-lesson">{lessonById.get(lid)!.title}</Link>)}</h3>
+                  <div className="grid wide">
+                    {list.map(g => (
+                      <div key={g.id} className="game-card">
+                        <div className="head"><GameBadge tpl={g.template_key} /><div><h3>{g.title}</h3><span className="small muted">{tplName(g.template_key)}</span></div>{g.is_favorite && <span className="star" aria-label="Yêu thích">★</span>}</div>
+                        <span className="row small muted">{g.players && <span className="chip">{g.players}</span>}{g.duration && <span className="chip">{g.duration}</span>}</span>
+                        <div className="row">
+                          <Link className="btn" href={`/play/${g.id}`}><Icon name="play" size={16} />Chơi</Link>
+                          <button className="btn ghost" onClick={() => setRules(g)}>Luật chơi</button>
+                          {me?.canEdit(g.owner_id) && <Link className="btn ghost" href={`/soan/bai/${g.lesson_id}/tro-choi/${g.id}`}><Icon name="edit" size={15} />Sửa</Link>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+      <RulesDialog game={rules} template={templates.find(t => t.key === rules?.template_key)} open={!!rules} onClose={() => setRules(null)} />
+    </main>
+  );
+}

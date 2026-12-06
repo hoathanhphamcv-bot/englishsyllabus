@@ -9,6 +9,8 @@ import { blankSection, countAsked, countItems, newTestId, settingsOf, type Test 
 import { Loading, Msg } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { OwnerChip, loadNames, useMe } from '@/components/Auth';
+import { GradeTabs, gradeKeyOf, useGradeParam } from '@/components/GradeTabs';
+import type { Grade } from '@/lib/types';
 
 type Stat = { test_id: string; finished_at: string | null };
 
@@ -16,25 +18,31 @@ export default function TestAdmin() {
   const router = useRouter();
   const me = useMe();
   const { data, error, reload } = useLoad(async () => {
-    const [tests, atts, names] = await Promise.all([
+    const [tests, atts, names, grades] = await Promise.all([
       must(sb.from('tests').select('*').order('created_at', { ascending: false })),
       must(sb.from('test_attempts').select('test_id,finished_at').limit(5000)),
       loadNames(),
+      must(sb.from('grades').select('*').order('sort_order').order('name')),
     ]);
-    return { tests: tests as Test[], atts: atts as Stat[], names };
+    return { tests: tests as Test[], atts: atts as Stat[], names, grades: grades as Grade[] };
   }, []);
   const [msg, setMsg] = useState<{ text: string; kind?: 'ok' | 'err' }>({ text: '' });
   const [busy, setBusy] = useState(false);
+  const [khoi, setKhoi] = useGradeParam();
 
   if (error) return <main className="wrap page"><Msg text={/tests|relation|schema cache/i.test(error) ? 'Chưa có bảng bài kiểm tra trên Supabase. Thầy/cô chạy file supabase/011_kiem_tra.sql trong SQL Editor một lần rồi tải lại trang.' : error} kind="err" /></main>;
   if (!data) return <main className="wrap page"><Loading /></main>;
-  const { tests, atts, names } = data;
+  const { atts, names, grades } = data;
+  const keyOf = (t: Test) => gradeKeyOf(t.grade_id, grades);
+  const tests = data.tests.filter(t => !khoi || keyOf(t) === khoi);
+  const gname = (t: Test) => grades.find(g => g.id === t.grade_id)?.name;
+  const preset = khoi && khoi !== 'none' ? { grade_id: khoi } : {};
   const count = (id: string) => ({ done: atts.filter(a => a.test_id === id && a.finished_at).length, doing: atts.filter(a => a.test_id === id && !a.finished_at).length });
 
   const create = async () => {
     setBusy(true);
     const id = newTestId();
-    const { error: e } = await sb.from('tests').insert({ id, title: 'Bài kiểm tra mới', subtitle: '', intro: '', sections: [blankSection('choose')], is_open: false });
+    const { error: e } = await sb.from('tests').insert({ id, title: 'Bài kiểm tra mới', subtitle: '', intro: '', sections: [blankSection('choose')], is_open: false, ...preset });
     setBusy(false);
     if (e) return setMsg({ text: e.message, kind: 'err' });
     router.push(`/soan/kiem-tra/${id}`);
@@ -45,7 +53,7 @@ export default function TestAdmin() {
   };
   const copy = async (t: Test) => {
     const id = newTestId();
-    const { error: e } = await sb.from('tests').insert({ id, title: (t.title + ' (bản sao)').slice(0, 120), subtitle: t.subtitle, intro: t.intro, cover_url: t.cover_url, sections: t.sections, is_open: false, show_board: t.show_board, ...(t.settings ? { settings: t.settings } : {}) });
+    const { error: e } = await sb.from('tests').insert({ id, title: (t.title + ' (bản sao)').slice(0, 120), subtitle: t.subtitle, intro: t.intro, cover_url: t.cover_url, sections: t.sections, is_open: false, show_board: t.show_board, ...(t.settings ? { settings: t.settings } : {}), ...(t.grade_id ? { grade_id: t.grade_id, unit: t.unit ?? null } : {}) });
     setMsg(e ? { text: e.message, kind: 'err' } : { text: 'Đã nhân bản — bản sao đang đóng, sửa xong thì mở.', kind: 'ok' }); reload();
   };
   const del = async (t: Test) => {
@@ -63,10 +71,11 @@ export default function TestAdmin() {
           <h1 style={{ margin: '2px 0 0' }}>Bài <em>kiểm tra</em></h1>
           <p className="muted" style={{ margin: '6px 0 0' }}>Soạn đề, mở/đóng cho học sinh và xem kết quả từng em.</p>
         </div>
-        <button className="btn" onClick={create} disabled={busy}><Icon name="plus" size={18} />Tạo bài kiểm tra</button>
+        <button className="btn" onClick={create} disabled={busy}><Icon name="plus" size={18} />Tạo bài kiểm tra{khoi && khoi !== 'none' ? ` (${grades.find(g => g.id === khoi)?.name || ''})` : ''}</button>
       </div>
       <Msg text={msg.text} kind={msg.kind} />
-      {!tests.length && <p className="card muted">Chưa có bài kiểm tra nào. Bấm “Tạo bài kiểm tra” để bắt đầu.</p>}
+      <GradeTabs grades={grades} count={k => data.tests.filter(t => !k || keyOf(t) === k).length} value={khoi} onChange={setKhoi} />
+      {!tests.length && <p className="card muted">{data.tests.length ? 'Khối này chưa có bài kiểm tra nào. Bấm “Tạo bài kiểm tra” để tạo bài cho khối này.' : 'Chưa có bài kiểm tra nào. Bấm “Tạo bài kiểm tra” để bắt đầu.'}</p>}
       <div className="kt-admin-list">
         {tests.map(t => {
           const c = count(t.id);
@@ -76,7 +85,7 @@ export default function TestAdmin() {
                 {t.cover_url ? <img className="kt-thumb" src={t.cover_url} alt="" /> : <span className="gbadge t-quiz"><Icon name="check" size={22} /></span>}
                 <div style={{ minWidth: 0 }}>
                   <h3><Link href={`/soan/kiem-tra/${t.id}`}>{t.title}</Link></h3>
-                  <p className="muted"><OwnerChip owner={t.owner_id} names={names} /> {[t.subtitle, `${t.sections.length} phần · ${countAsked(t) < countItems(t) ? `${countAsked(t)}/${countItems(t)}` : countItems(t)} câu`, settingsOf(t).minutes ? `${settingsOf(t).minutes} phút` : '', settingsOf(t).mode === 'thi' ? 'chế độ thi' : '', t.updated_at || t.created_at ? 'sửa ' + fmtDate(t.updated_at || t.created_at) : ''].filter(Boolean).join(' · ')}</p>
+                  <p className="muted"><OwnerChip owner={t.owner_id} names={names} /> {[gname(t) ? gname(t) + (t.unit ? ` · Unit ${t.unit}` : '') : 'Chưa xếp khối', t.subtitle, `${t.sections.length} phần · ${countAsked(t) < countItems(t) ? `${countAsked(t)}/${countItems(t)}` : countItems(t)} câu`, settingsOf(t).minutes ? `${settingsOf(t).minutes} phút` : '', settingsOf(t).mode === 'thi' ? 'chế độ thi' : '', t.updated_at || t.created_at ? 'sửa ' + fmtDate(t.updated_at || t.created_at) : ''].filter(Boolean).join(' · ')}</p>
                 </div>
               </div>
               <div className="kt-admin-stats">

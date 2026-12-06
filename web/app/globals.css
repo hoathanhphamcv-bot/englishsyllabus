@@ -1200,3 +1200,53 @@ html[data-side=mini] .side .side-badge, html[data-side=mini] .side .side-out { d
 .kt-switch .kt-note { display: block; font-weight: 500; font-size: 13px; }
 @media (max-width: 900px) { .kt-side nav .kt-dots { display: none; } }
 @media (max-width: 860px) { .kt-timer { position: fixed; right: 12px; bottom: 12px; z-index: 40; font-size: 16px; padding: 8px 14px; box-shadow: var(--shadow); } }
+
+/* ===== DANH MỤC (lớp học, năm học, chủ đề…) ===== */
+.dm-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 18px; align-items: start; }
+.dm-kinds { display: grid; gap: 6px; }
+.dm-kinds > button:not(.btn) { display: flex; align-items: center; gap: 10px; }
+.dm-kinds .ico { color: var(--accent); flex: none; }
+.dm-addkind { justify-content: center; margin-top: 6px; }
+.dm-newkind { display: grid; gap: 6px; margin-top: 6px; }
+.dm-tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.dm-tools .f { min-width: 150px; }
+.dm-tools .f:first-child { flex: 1 1 200px; }
+.dm-tools .kt-switch { padding-bottom: 10px; }
+.dm-tools-acts { margin-left: auto; }
+.dm-tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; }
+.dm-table { width: 100%; }
+.dm-table td, .dm-table th { padding: 9px 12px; vertical-align: middle; }
+.dm-table tr.dm-off td { opacity: .6; }
+.dm-table tr.dm-off td:last-child { opacity: 1; }
+.dm-notecell { max-width: 280px; }
+.dm-acts { flex-wrap: nowrap; gap: 4px; justify-content: flex-end; }
+.dm-edit td { background: var(--bg3); }
+.dm-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.dm-form .f { min-width: 120px; flex: 0 1 160px; }
+.dm-form .dm-note { flex: 1 1 220px; }
+.dm-form-acts { padding-bottom: 2px; }
+@media (max-width: 860px) {
+  .dm-layout { grid-template-columns: 1fr; }
+  .dm-kinds { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; }
+  .dm-addkind, .dm-newkind { margin-top: 0; }
+  .dm-tools-acts { margin-left: 0; }
+}
+.dm-table th, .dm-table td { white-space: nowrap; }
+.dm-table td.dm-notecell { white-space: normal; min-width: 140px; }
+.dm-acts .icon-btn { width: 34px; height: 34px; min-width: 34px; }
+
+/* ===== CHIA THEO KHỐI LỚP (trò chơi, kiểm tra) ===== */
+.grade-tabs { display: flex; gap: 6px; padding: 5px; border-radius: 16px; background: var(--bg3); border: 1px solid var(--line); overflow-x: auto; width: fit-content; max-width: 100%; }
+.grade-tabs button { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; padding: 8px 14px; border-radius: 12px; border: 0; background: transparent; color: var(--ink2); font: inherit; font-weight: 800; cursor: pointer; }
+.grade-tabs button small { font-weight: 700; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--field); color: var(--soft); }
+.grade-tabs button:hover { background: var(--hover); }
+.grade-tabs button.on { background: var(--raise, #fff); color: var(--strong); box-shadow: var(--shadow); outline: 2px solid var(--gc, var(--accent)); outline-offset: -2px; }
+.gt-dot { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 8px; background: var(--gc, var(--accent)); color: #fff; font-size: 13px; font-weight: 900; }
+.gg-sec { margin-top: 22px; }
+.gg-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 3px solid var(--gc, var(--line)); padding-bottom: 6px; }
+.gg-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; }
+.gg-head h2 a { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.gg-unit { margin-top: 14px; }
+.gg-unit-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 0 0 10px; font-size: 17px; }
+.gg-lesson { font-size: 14px; font-weight: 600; color: var(--soft); }
+.gg-quick { margin: -4px 0 18px; flex-wrap: wrap; }

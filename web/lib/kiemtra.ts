@@ -16,7 +16,7 @@ export type TestMode = 'luyen' | 'thi';
 export type TestSettings = { minutes?: number; mode?: TestMode; shuffle?: boolean; shuffle_options?: boolean; review?: boolean };
 export type Test = {
   id: string; title: string; subtitle: string; intro: string; cover_url: string | null;
-  sections: TestSection[]; is_open: boolean; show_board: boolean; settings?: TestSettings | null; created_at: string; updated_at: string; owner_id?: string | null;
+  sections: TestSection[]; is_open: boolean; show_board: boolean; settings?: TestSettings | null; grade_id?: string | null; unit?: number | null; created_at: string; updated_at: string; owner_id?: string | null;
 };
 /** Một dòng trong bảng trả lời được lưu cùng lượt làm (chụp lại đề lúc làm, để sửa đề sau không lệch kết quả) */
 export type AnswerRow = { k: string; cue: string; expect: string; value: string; first: boolean | null; ok: boolean; miss?: string };

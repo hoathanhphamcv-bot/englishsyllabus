@@ -1,4 +1,5 @@
 'use client';
+import { useClassNames } from '@/lib/danhmuc';
 import { useState } from 'react';
 import { sb, must } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
@@ -19,6 +20,7 @@ export default function Results() {
     return { sessions: sessions as Session[], lessons: lessons as Lesson[], games: games as Game[], grades: grades as Grade[] };
   }, []);
   const [cls, setCls] = useState('');
+  const known = useClassNames();
   const [lid, setLid] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -31,7 +33,7 @@ export default function Results() {
     (!cls || fold(s.class_name || '').includes(fold(cls))) && (!lid || s.lesson_id === lid) &&
     (!from || s.played_at >= from) && (!to || s.played_at.slice(0, 10) <= to));
   const del = async (s: Session) => { if (!confirm('Xóa kết quả trận này?')) return; const { error: e } = await sb.from('game_sessions').delete().eq('id', s.id); setMsg(e ? e.message : 'Đã xóa.'); reload(); };
-  const classes = [...new Set(sessions.map(s => s.class_name).filter(Boolean))] as string[];
+  const classes = [...new Set([...known, ...(sessions.map(s => s.class_name).filter(Boolean) as string[])])];
 
   return (
     <main className="wrap page stack">
