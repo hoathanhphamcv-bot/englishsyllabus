@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { sb, must, configured } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
-import { countItems, type Test } from '@/lib/kiemtra';
+import { countAsked, settingsOf, type Test } from '@/lib/kiemtra';
 import { Loading, Msg, NotConfigured } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 
@@ -27,7 +27,8 @@ export default function TestList() {
               {t.intro && <p className="tpl-desc">{t.intro}</p>}
               <ul className="tpl-meta">
                 <li><Icon name="book" size={15} />{t.sections.length} phần</li>
-                <li><Icon name="check" size={15} />{countItems(t)} câu</li>
+                <li><Icon name="check" size={15} />{countAsked(t)} câu</li>
+                {settingsOf(t).minutes > 0 && <li><Icon name="clock" size={15} />{settingsOf(t).minutes} phút</li>}
               </ul>
               <div className="tpl-acts" style={{ gridTemplateColumns: '1fr' }}>
                 <Link className="btn" href={`/kiem-tra/${t.id}`}><Icon name="play" size={16} />Vào làm bài</Link>

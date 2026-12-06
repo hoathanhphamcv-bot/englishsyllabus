@@ -6,9 +6,10 @@ import { sb, must } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
 import { LETTERS } from '@/lib/util';
 import {
-  KIND_LABEL, blankItem, blankSection, countItems, joinWords, scramble, splitSentence,
-  type Test, type TestItem, type TestKind, type TestSection,
+  KIND_LABEL, MAX_MINUTES, blankItem, blankSection, countAsked, countItems, joinWords, pickOf, scramble, settingsOf, splitSentence,
+  type Test, type TestItem, type TestKind, type TestSection, type TestSettings,
 } from '@/lib/kiemtra';
+import { BulkAdd, BankImport } from '@/components/KtImport';
 import { Loading, Msg } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { MediaField } from '@/components/Media';
@@ -46,7 +47,10 @@ function validate(t: Test) {
       }
       if (s.kind !== 'order' && !it.cue.trim() && !it.image) warns.push(`${Q}: chưa có đề (chữ hoặc ảnh).`);
     });
+    if (s.pick && s.pick > s.items.length) warns.push(`${P}: số câu học sinh làm (${s.pick}) lớn hơn số câu trong đề — học sinh sẽ làm hết ${s.items.length} câu.`);
   });
+  const st = settingsOf(t);
+  if (st.minutes && st.mode === 'luyen') warns.push('Có giới hạn thời gian ở chế độ Luyện tập: học sinh phải làm đúng mới sang câu sau, câu chưa tới khi hết giờ tính là chưa làm. Cân nhắc chọn chế độ Thi.');
   return { errs, warns };
 }
 
@@ -60,8 +64,25 @@ export default function TestEditor() {
   const [msg, setMsg] = useState<{ text: string; kind?: 'ok' | 'err' }>({ text: '' });
   const [saving, setSaving] = useState(false);
   const [showErr, setShowErr] = useState(false);
+  const [tool, setTool] = useState<'' | 'bulk' | 'bank'>('');
+  const [focus, setFocus] = useState<string | null>(null);
 
-  useEffect(() => { if (data) { setT(data); setSel(data.sections.length ? 0 : 'info'); } }, [data]);
+  useEffect(() => {
+    if (!data) return;
+    setT(data);
+    // mở thẳng một câu: /soan/kiem-tra/<id>?s=1&q=3 (từ trang Kết quả)
+    const qs = new URLSearchParams(location.search), si = Number(qs.get('s')), qi = Number(qs.get('q'));
+    if (qs.get('s') !== null && data.sections[si]) { setSel(si); if (data.sections[si].items[qi]) setFocus(`${si}-${qi}`); }
+    else setSel(data.sections.length ? 0 : 'info');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+  useEffect(() => {
+    if (!focus) return;
+    const h = setTimeout(() => { const el = document.getElementById('kt-q-' + focus); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true }); }, 120);
+    const off = setTimeout(() => setFocus(null), 4000);
+    return () => { clearTimeout(h); clearTimeout(off); };
+  }, [focus]);
+  useEffect(() => setTool(''), [sel]);
   useEffect(() => {
     if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -76,13 +97,16 @@ export default function TestEditor() {
   const set = (patch: Partial<Test>) => { setT({ ...t, ...patch }); setDirty(true); setMsg({ text: '' }); };
   const setSec = (si: number, patch: Partial<TestSection>) => set({ sections: t.sections.map((s, j) => (j === si ? { ...s, ...patch } : s)) });
   const { errs, warns } = validate(t);
+  const st = settingsOf(t);
+  const setSt = (patch: TestSettings) => set({ settings: { ...st, ...patch } });
 
   const save = async () => {
     setShowErr(true);
     if (errs.length) { setMsg({ text: `Chưa lưu được: còn ${errs.length} lỗi (xem danh sách bên dưới).`, kind: 'err' }); return; }
     setSaving(true);
-    const clean = t.sections.map(s => ({
+    const clean = t.sections.map(({ pick, ...s }) => ({
       ...s, name: s.name.trim() || KIND_LABEL[s.kind], title: s.title.trim(), guide: s.guide.trim(), example: s.example.trim(),
+      ...(pick && pick > 0 && pick < s.items.length ? { pick: Math.floor(pick) } : {}),
       items: s.items.map(it => {
         const out: TestItem = { cue: it.cue.trim(), answers: it.answers.map(a => a.trim()).filter(Boolean) };
         if (it.image) out.image = it.image;
@@ -93,11 +117,11 @@ export default function TestEditor() {
     }));
     const { error: e } = await sb.from('tests').update({
       title: t.title.trim(), subtitle: t.subtitle.trim(), intro: t.intro.trim(), cover_url: t.cover_url || null,
-      sections: clean, is_open: t.is_open, show_board: t.show_board, updated_at: new Date().toISOString(),
+      sections: clean, is_open: t.is_open, show_board: t.show_board, settings: st, updated_at: new Date().toISOString(),
     }).eq('id', t.id);
     setSaving(false);
     if (e) return setMsg({ text: 'Lưu không thành công: ' + e.message, kind: 'err' });
-    setT({ ...t, sections: clean }); setDirty(false); setShowErr(false);
+    setT({ ...t, sections: clean, settings: st }); setDirty(false); setShowErr(false);
     setMsg({ text: 'Đã lưu. Học sinh mở link sẽ thấy đề mới.', kind: 'ok' });
   };
 
@@ -131,12 +155,12 @@ export default function TestEditor() {
       )}
       <div className="kt-admin">
         <aside className="kt-outline">
-          <button className={sel === 'info' ? 'on' : ''} onClick={() => setSel('info')}><Icon name="edit" size={16} /><span>Thông tin chung<small>{t.is_open ? 'Đang mở' : 'Đã đóng'} · {countItems(t)} câu</small></span></button>
+          <button className={sel === 'info' ? 'on' : ''} onClick={() => setSel('info')}><Icon name="edit" size={16} /><span>Thông tin & cài đặt<small>{t.is_open ? 'Đang mở' : 'Đã đóng'} · {st.minutes ? st.minutes + ' phút' : 'không giới hạn giờ'} · {countAsked(t) < countItems(t) ? `${countAsked(t)}/${countItems(t)}` : countItems(t)} câu</small></span></button>
           <p className="kt-outline-h">Các phần</p>
           {t.sections.map((s, si) => (
             <button key={si} className={sel === si ? 'on' : ''} onClick={() => setSel(si)}>
               <span className="kt-num">{si + 1}</span>
-              <span>{s.name || KIND_LABEL[s.kind]}<small>{KIND_LABEL[s.kind]} · {s.items.length} câu</small></span>
+              <span>{s.name || KIND_LABEL[s.kind]}<small>{KIND_LABEL[s.kind]} · {pickOf(s) < s.items.length ? `làm ${pickOf(s)}/${s.items.length}` : s.items.length} câu</small></span>
             </button>
           ))}
           {canEdit && <div className="kt-addsec">
@@ -160,7 +184,52 @@ export default function TestEditor() {
                 <label className="kt-switch"><input type="checkbox" checked={t.is_open} onChange={e => set({ is_open: e.target.checked })} /><span>Mở cho học sinh vào làm</span></label>
                 <label className="kt-switch"><input type="checkbox" checked={t.show_board} onChange={e => set({ show_board: e.target.checked })} /><span>Hiện bảng xếp hạng cho học sinh sau khi nộp</span></label>
               </div>
-              <p className="muted" style={{ margin: 0 }}>Điểm = số câu học sinh làm đúng ngay lần đầu. Làm sai thì em được làm lại cho đến khi đúng mới sang câu sau.</p>
+
+              <h2 style={{ marginTop: 14 }}>Cài đặt làm bài</h2>
+              <div className="kt-set">
+                <div className="f"><span>Chế độ</span>
+                  <div className="kt-kinds" role="radiogroup" aria-label="Chế độ làm bài">
+                    <button role="radio" aria-checked={st.mode === 'luyen'} className={st.mode === 'luyen' ? 'on' : ''} onClick={() => setSt({ mode: 'luyen' })}>Luyện tập</button>
+                    <button role="radio" aria-checked={st.mode === 'thi'} className={st.mode === 'thi' ? 'on' : ''} onClick={() => setSt({ mode: 'thi' })}>Thi</button>
+                  </div>
+                  <small className="muted">{st.mode === 'thi'
+                    ? 'Mỗi câu trả lời một lần, không báo đúng/sai; học sinh đi lại tự do giữa các câu và nộp khi xong. Điểm = số câu đúng.'
+                    : 'Sai thì làm lại đến khi đúng (có đáp án mẫu) mới sang câu sau. Điểm = số câu đúng ngay lần đầu.'}</small>
+                </div>
+                <div className="f"><span>Thời gian làm bài</span>
+                  <div className="row kt-minutes">
+                    <input className="in" type="number" min={0} max={MAX_MINUTES} step={1} value={st.minutes || ''} placeholder="0" aria-label="Số phút"
+                      onChange={e => setSt({ minutes: Math.max(0, Math.min(MAX_MINUTES, Math.round(Number(e.target.value) || 0))) })} />
+                    <span>phút</span>
+                    {[0, 10, 15, 20, 30, 45].map(m => (
+                      <button key={m} type="button" className={'chip-btn' + (st.minutes === m ? ' on' : '')} onClick={() => setSt({ minutes: m })}>{m ? m + "'" : 'Không giới hạn'}</button>
+                    ))}
+                  </div>
+                  <small className="muted">{st.minutes ? `Đồng hồ đếm ngược ${st.minutes} phút từ lúc học sinh bấm Bắt đầu; hết giờ bài tự nộp.` : 'Không giới hạn thời gian (0 phút).'}</small>
+                </div>
+              </div>
+
+              <div className="f"><span>Số câu học sinh làm <small className="muted">(để trống = làm hết; ít hơn số câu trong đề thì mỗi em rút ngẫu nhiên một bộ khác nhau)</small></span>
+                <table className="t kt-picks">
+                  <thead><tr><th>Phần</th><th>Câu trong đề</th><th>Học sinh làm</th></tr></thead>
+                  <tbody>
+                    {t.sections.map((s, si) => (
+                      <tr key={si}>
+                        <td>{si + 1}. {s.name || KIND_LABEL[s.kind]}</td>
+                        <td>{s.items.length}</td>
+                        <td><PickInput s={s} onChange={pick => setSec(si, { pick })} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot><tr><td>Tổng</td><td>{countItems(t)}</td><td><b>{countAsked(t)}</b> câu</td></tr></tfoot>
+                </table>
+              </div>
+
+              <div className="kt-toggles">
+                <label className="kt-switch"><input type="checkbox" checked={st.shuffle} onChange={e => setSt({ shuffle: e.target.checked })} /><span>Trộn thứ tự câu hỏi trong mỗi phần<small className="muted kt-note">Không nên bật nếu các câu đi theo cặp (Question/Answer).</small></span></label>
+                <label className="kt-switch"><input type="checkbox" checked={st.shuffle_options} onChange={e => setSt({ shuffle_options: e.target.checked })} /><span>Trộn thứ tự phương án A–D</span></label>
+                {st.mode === 'thi' && <label className="kt-switch"><input type="checkbox" checked={st.review} onChange={e => setSt({ review: e.target.checked })} /><span>Cho học sinh xem lại bài và đáp án sau khi nộp</span></label>}
+              </div>
             </div>
           ) : (() => {
             const si = sel, s = t.sections[si];
@@ -193,10 +262,23 @@ export default function TestEditor() {
                   <label className="f">Ví dụ (không bắt buộc)<input className="in" value={s.example} maxLength={200} onChange={e => setSec(si, { example: e.target.value })} placeholder="Dan → he" /></label>
                 </div>
 
-                <h3 style={{ margin: '10px 0 0' }}>Câu hỏi <span className="muted">({s.items.length})</span></h3>
+                <div className="kt-sec-pick">
+                  <label className="f">Số câu học sinh làm trong phần này<PickInput s={s} onChange={pick => setSec(si, { pick })} /></label>
+                  <small className="muted">{pickOf(s) < s.items.length ? `Mỗi học sinh rút ngẫu nhiên ${pickOf(s)} trong ${s.items.length} câu.` : `Học sinh làm hết ${s.items.length} câu.`}</small>
+                </div>
+
+                <div className="kt-panel-head" style={{ marginTop: 10 }}>
+                  <h3 style={{ margin: 0 }}>Câu hỏi <span className="muted">({s.items.length})</span></h3>
+                  <div className="row">
+                    <button className={'btn ghost small' + (tool === 'bulk' ? ' on' : '')} onClick={() => setTool(tool === 'bulk' ? '' : 'bulk')} aria-expanded={tool === 'bulk'}><Icon name="wordimp" size={14} />Nhập nhanh nhiều câu</button>
+                    {s.kind === 'choose' && <button className={'btn ghost small' + (tool === 'bank' ? ' on' : '')} onClick={() => setTool(tool === 'bank' ? '' : 'bank')} aria-expanded={tool === 'bank'}><Icon name="book" size={14} />Lấy từ ngân hàng câu hỏi</button>}
+                  </div>
+                </div>
+                {tool === 'bulk' && <BulkAdd kind={s.kind} onAdd={(items, replace) => { setSec(si, { items: replace ? items : [...s.items.filter(isFilled), ...items] }); setTool(''); setMsg({ text: `Đã thêm ${items.length} câu vào phần ${si + 1} — nhớ bấm Lưu.`, kind: 'ok' }); }} onClose={() => setTool('')} />}
+                {tool === 'bank' && <BankImport onAdd={items => { setSec(si, { items: [...s.items.filter(isFilled), ...items] }); setTool(''); setMsg({ text: `Đã thêm ${items.length} câu từ ngân hàng vào phần ${si + 1} — nhớ bấm Lưu.`, kind: 'ok' }); }} onClose={() => setTool('')} />}
                 <ol className="kt-items">
                   {s.items.map((it, i) => (
-                    <li key={`${si}-${i}-${s.items.length}`} className="kt-item">
+                    <li key={`${si}-${i}-${s.items.length}`} id={`kt-q-${si}-${i}`} className={'kt-item' + (focus === `${si}-${i}` ? ' focus' : '')}>
                       <div className="kt-item-head">
                         <span className="kt-num">{i + 1}</span>
                         <div className="row" style={{ marginLeft: 'auto' }}>
@@ -219,6 +301,20 @@ export default function TestEditor() {
       </div>
       {dirty && <div className="kt-savebar"><span>Có thay đổi chưa lưu</span>{saveBtn}</div>}
     </main>
+  );
+}
+
+/** Câu đã có nội dung (bỏ câu trống khi thêm câu hàng loạt) */
+const isFilled = (it: TestItem) => !!(it.cue.trim() || it.image || it.answers.some(a => a.trim()) || (it.options || []).some(o => o.trim()) || (it.words || []).length);
+
+function PickInput({ s, onChange }: { s: TestSection; onChange: (pick: number | undefined) => void }) {
+  return (
+    <span className="row kt-pick">
+      <input className="in" type="number" min={1} max={s.items.length} step={1} value={s.pick && s.pick < s.items.length ? s.pick : ''} placeholder="tất cả"
+        aria-label={`Số câu học sinh làm trong phần “${s.name}”`}
+        onChange={e => { const n = Math.floor(Number(e.target.value)); onChange(n > 0 ? n : undefined); }} />
+      <span className="muted">/ {s.items.length}</span>
+    </span>
   );
 }
 

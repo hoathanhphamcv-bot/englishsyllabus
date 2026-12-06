@@ -9,10 +9,14 @@ export type TestItem = {
   options?: string[];   // choose: 2–4 lựa chọn
   words?: string[];     // order: các thẻ từ (thứ tự xáo trộn)
 };
-export type TestSection = { kind: TestKind; name: string; title: string; guide: string; example: string; items: TestItem[] };
+/** pick: số câu học sinh phải làm trong phần (lấy ngẫu nhiên); bỏ trống hoặc 0 = làm hết */
+export type TestSection = { kind: TestKind; name: string; title: string; guide: string; example: string; items: TestItem[]; pick?: number };
+/** Chế độ: luyện = sai làm lại đến khi đúng, có đáp án ngay; thi = mỗi câu trả lời một lần, chấm khi nộp */
+export type TestMode = 'luyen' | 'thi';
+export type TestSettings = { minutes?: number; mode?: TestMode; shuffle?: boolean; shuffle_options?: boolean; review?: boolean };
 export type Test = {
   id: string; title: string; subtitle: string; intro: string; cover_url: string | null;
-  sections: TestSection[]; is_open: boolean; show_board: boolean; created_at: string; updated_at: string; owner_id?: string | null;
+  sections: TestSection[]; is_open: boolean; show_board: boolean; settings?: TestSettings | null; created_at: string; updated_at: string; owner_id?: string | null;
 };
 /** Một dòng trong bảng trả lời được lưu cùng lượt làm (chụp lại đề lúc làm, để sửa đề sau không lệch kết quả) */
 export type AnswerRow = { k: string; cue: string; expect: string; value: string; first: boolean | null; ok: boolean; miss?: string };
@@ -44,6 +48,54 @@ export function isRight(kind: TestKind, item: TestItem, value: string) {
 }
 export const keyOf = (s: number, i: number) => `${s}-${i}`;
 export const countItems = (t: Pick<Test, 'sections'>) => t.sections.reduce((n, s) => n + s.items.length, 0);
+
+export const MAX_MINUTES = 180;
+/** Cài đặt làm bài, đã chuẩn hóa (đề cũ chưa có cài đặt = luyện tập, không giới hạn giờ) */
+export function settingsOf(t: Pick<Test, 'settings'>) {
+  const s = t.settings || {};
+  const m = Math.round(Number(s.minutes) || 0);
+  return {
+    minutes: Math.max(0, Math.min(MAX_MINUTES, m)), mode: (s.mode === 'thi' ? 'thi' : 'luyen') as TestMode,
+    shuffle: !!s.shuffle, shuffle_options: !!s.shuffle_options, review: !!s.review,
+  };
+}
+/** Số câu học sinh làm trong một phần */
+export const pickOf = (s: Pick<TestSection, 'pick' | 'items'>) => (s.pick && s.pick > 0 && s.pick < s.items.length ? Math.floor(s.pick) : s.items.length);
+/** Tổng số câu mỗi học sinh làm (sau khi rút ngẫu nhiên) */
+export const countAsked = (t: Pick<Test, 'sections'>) => t.sections.reduce((n, s) => n + pickOf(s), 0);
+export function shuffled<T>(a: T[]) {
+  const r = [...a];
+  for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
+  return r;
+}
+/** Đề riêng của một lượt làm: order[phần] = vị trí các câu được rút (theo đề gốc); opts[khóa câu] = thứ tự phương án */
+export type Plan = { order: number[][]; opts: Record<string, number[]> };
+export function makePlan(t: Pick<Test, 'sections' | 'settings'>): Plan {
+  const st = settingsOf(t);
+  const opts: Plan['opts'] = {};
+  const order = t.sections.map((s, si) => {
+    const all = s.items.map((_, i) => i), n = pickOf(s);
+    let idx = n < all.length ? shuffled(all).slice(0, n) : all;
+    idx = st.shuffle ? shuffled(idx) : [...idx].sort((a, b) => a - b);
+    if (st.shuffle_options && s.kind === 'choose') idx.forEach(i => {
+      const n = (s.items[i].options || []).filter(Boolean).length;
+      opts[keyOf(si, i)] = shuffled(Array.from({ length: n }, (_, j) => j));
+    });
+    return idx;
+  });
+  return { order, opts };
+}
+/** Đề đầy đủ theo thứ tự gốc (lượt làm cũ chưa có đề riêng) */
+export const fullPlan = (t: Pick<Test, 'sections'>): Plan => ({ order: t.sections.map(s => s.items.map((_, i) => i)), opts: {} });
+/** Giữ đề riêng hợp lệ khi thầy cô sửa đề trong lúc học sinh đang làm */
+export function fixPlan(t: Pick<Test, 'sections'>, p?: Plan | null): Plan {
+  if (!p || !Array.isArray(p.order) || p.order.length !== t.sections.length) return fullPlan(t);
+  const order = t.sections.map((s, si) => (p.order[si] || []).filter(i => Number.isInteger(i) && i >= 0 && i < s.items.length));
+  if (order.some((o, si) => !o.length && t.sections[si].items.length)) return fullPlan(t);
+  return { order, opts: p.opts || {} };
+}
+/** Đồng hồ đếm ngược mm:ss */
+export const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export function duration(sec: number | null | undefined) {
   if (sec == null || !isFinite(sec)) return '—';
   const s = Math.max(0, Math.round(sec));

@@ -54,10 +54,13 @@ export default function TestResults() {
   const avgTime = done.length ? done.reduce((n, a) => n + secs(a), 0) / done.length : null;
 
   // câu sai nhiều nhất (tính trên bài đã nộp)
-  const missMap = new Map<string, { cue: string; expect: string; miss: number }>();
+  const missMap = new Map<string, { cue: string; expect: string; miss: number; seen: number }>();
   done.forEach(a => (a.answers || []).forEach(r => {
-    if (r.first === false) { const m = missMap.get(r.k) || { cue: r.cue, expect: r.expect, miss: 0 }; m.miss++; missMap.set(r.k, m); }
+    const m = missMap.get(r.k) || { cue: r.cue, expect: r.expect, miss: 0, seen: 0 };
+    m.seen++; if (r.first === false) m.miss++;
+    missMap.set(r.k, m);
   }));
+  for (const [k, m] of missMap) if (!m.miss) missMap.delete(k);
   const hard = [...missMap.entries()].sort((a, b) => b[1].miss - a[1].miss).slice(0, 5);
 
   const del = async (a: Attempt) => {
@@ -103,7 +106,15 @@ export default function TestResults() {
       {hard.length > 0 && (
         <div className="card kt-hard">
           <h3>Câu học sinh hay sai lần đầu</h3>
-          <ol>{hard.map(([k, m]) => <li key={k}><b>{m.cue}</b> → {m.expect} <span className="chip warn">{m.miss}/{done.length} em sai</span></li>)}</ol>
+          <ol>{hard.map(([k, m]) => {
+            const [si, qi] = k.split('-').map(Number);
+            const still = test.sections[si]?.items[qi];
+            return (
+              <li key={k}><b>{m.cue}</b> → {m.expect} <span className="chip warn">{m.miss}/{m.seen} em sai</span>
+                {still && me?.canEdit(test.owner_id) && <Link className="btn ghost small" href={`/soan/kiem-tra/${test.id}?s=${si}&q=${qi}`}><Icon name="edit" size={13} />Sửa câu</Link>}
+              </li>
+            );
+          })}</ol>
         </div>
       )}
 

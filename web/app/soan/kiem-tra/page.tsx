@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { sb, must } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
 import { fmtDate } from '@/lib/util';
-import { blankSection, countItems, newTestId, type Test } from '@/lib/kiemtra';
+import { blankSection, countAsked, countItems, newTestId, settingsOf, type Test } from '@/lib/kiemtra';
 import { Loading, Msg } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { OwnerChip, loadNames, useMe } from '@/components/Auth';
@@ -45,7 +45,7 @@ export default function TestAdmin() {
   };
   const copy = async (t: Test) => {
     const id = newTestId();
-    const { error: e } = await sb.from('tests').insert({ id, title: (t.title + ' (bản sao)').slice(0, 120), subtitle: t.subtitle, intro: t.intro, cover_url: t.cover_url, sections: t.sections, is_open: false, show_board: t.show_board });
+    const { error: e } = await sb.from('tests').insert({ id, title: (t.title + ' (bản sao)').slice(0, 120), subtitle: t.subtitle, intro: t.intro, cover_url: t.cover_url, sections: t.sections, is_open: false, show_board: t.show_board, ...(t.settings ? { settings: t.settings } : {}) });
     setMsg(e ? { text: e.message, kind: 'err' } : { text: 'Đã nhân bản — bản sao đang đóng, sửa xong thì mở.', kind: 'ok' }); reload();
   };
   const del = async (t: Test) => {
@@ -76,7 +76,7 @@ export default function TestAdmin() {
                 {t.cover_url ? <img className="kt-thumb" src={t.cover_url} alt="" /> : <span className="gbadge t-quiz"><Icon name="check" size={22} /></span>}
                 <div style={{ minWidth: 0 }}>
                   <h3><Link href={`/soan/kiem-tra/${t.id}`}>{t.title}</Link></h3>
-                  <p className="muted"><OwnerChip owner={t.owner_id} names={names} /> {[t.subtitle, `${t.sections.length} phần · ${countItems(t)} câu`, t.updated_at || t.created_at ? 'sửa ' + fmtDate(t.updated_at || t.created_at) : ''].filter(Boolean).join(' · ')}</p>
+                  <p className="muted"><OwnerChip owner={t.owner_id} names={names} /> {[t.subtitle, `${t.sections.length} phần · ${countAsked(t) < countItems(t) ? `${countAsked(t)}/${countItems(t)}` : countItems(t)} câu`, settingsOf(t).minutes ? `${settingsOf(t).minutes} phút` : '', settingsOf(t).mode === 'thi' ? 'chế độ thi' : '', t.updated_at || t.created_at ? 'sửa ' + fmtDate(t.updated_at || t.created_at) : ''].filter(Boolean).join(' · ')}</p>
                 </div>
               </div>
               <div className="kt-admin-stats">
