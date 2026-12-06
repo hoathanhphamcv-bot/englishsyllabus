@@ -1,3 +1,4 @@
+import { DEFAULT_SUPABASE_KEY, DEFAULT_SUPABASE_URL } from '@/lib/public-config';
 import { createClient } from '@supabase/supabase-js';
 
 /** AI chọn đáp án cho các câu A–D nhập từ file Word (file giáo viên thường không ghi đáp án). */
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
   if (!key) return Response.json({ error: 'Chưa bật AI: thêm ANTHROPIC_API_KEY trong Vercel → Settings → Environment Variables.' }, { status: 503 });
 
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_KEY;
   if (!token || !url || !anon) return Response.json({ error: 'Cần đăng nhập giáo viên.' }, { status: 401 });
   const { data: who, error: authErr } = await createClient(url, anon).auth.getUser(token);
   if (authErr || !who?.user) return Response.json({ error: 'Phiên đăng nhập đã hết, hãy đăng nhập lại.' }, { status: 401 });
