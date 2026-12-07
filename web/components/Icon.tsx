@@ -45,6 +45,7 @@ const P: Record<string, React.ReactNode> = {
   board: <><rect x="3" y="3.5" width="18" height="12.5" rx="1.5" /><path d="M7.5 20.5 9 16M16.5 20.5 15 16" /><path d="M6.5 7.5h7M6.5 10.5h4.5" /><path d="M16 12.5h2" /></>,
   wordimp: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="m8.3 12 1.3 5 1.9-3.6 1.9 3.6 1.3-5" /></>,
   aplus: <><path d="M6 3h9l4 4v14H6z" /><path d="M15 3v4h4" /><path d="m8.5 17 2.2-6.5 2.2 6.5M9.2 15h3" /><path d="M16 11.5v3.5M14.3 13.2h3.4" /></>,
+  coins: <><ellipse cx="9" cy="7" rx="5.5" ry="2.5" /><path d="M3.5 7v4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5V7" /><path d="M9.5 13.4V17c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-4" /><ellipse cx="15" cy="13" rx="5.5" ry="2.5" /></>,
   calendar: <><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 9.5h17M8 3v4M16 3v4" /><path d="m9 14.5 2 2 4-4" /></>,
   catalog: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 8.5h.01M7 12h.01M7 15.5h.01M10.5 8.5H17M10.5 12H17M10.5 15.5H17" /></>,
   gradcap: <><path d="M2 9.5 12 5l10 4.5-10 4.5z" /><path d="M6 11.3V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.7" /><path d="M22 9.5v5" /></>,

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { sb, must } from '@/lib/supabase';
 import { fold } from '@/lib/util';
 import {
@@ -10,6 +10,7 @@ import { useClassNames } from '@/lib/danhmuc';
 import { useMe } from '@/components/Auth';
 import { Loading, Msg } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import Link from 'next/link';
 
 type Tab = Loai | 'bao-cao';
 const TABS: { key: Tab; label: string; sub: string; icon: string }[] = [
@@ -67,20 +68,22 @@ export default function CaDayPage() {
 
   return (
     <main className="wrap page stack cd-page">
-      <div className="kt-head-row no-print">
-        <div>
-          <p className="eyebrow" style={{ margin: 0 }}>Cá nhân</p>
-          <h1 style={{ margin: '2px 0 0' }}>Ca <em>dạy</em></h1>
-          <p className="muted" style={{ margin: '6px 0 0' }}>Mỗi ngày tích lớp đã dạy; cuối tháng xem báo cáo số ca, lớp, ngày và tiền.</p>
+      <header className="ph no-print">
+        <div className="ph-row">
+          <div className="ph-left">
+            <nav className="ph-crumb" aria-label="Đường dẫn"><Link href="/soan">Soạn bài</Link><span aria-hidden="true">›</span><span aria-current="page">Ca dạy</span></nav>
+            <h1 className="ph-title"><i><Icon name="calendar" size={18} /></i>Ca dạy</h1>
+          </div>
+          <div className="ph-right"><Icon name="clock" size={15} />Hôm nay: <b>{dayLabel(today())}</b></div>
         </div>
-      </div>
-      <nav className="cd-tabs no-print" aria-label="Sheet ca dạy">
-        {TABS.map(t => (
-          <button key={t.key} className={tab === t.key ? 'on' : ''} aria-pressed={tab === t.key} onClick={() => setTab(t.key)}>
-            <Icon name={t.icon} size={18} /><span>{t.label}<small>{t.sub}</small></span>
-          </button>
-        ))}
-      </nav>
+        <nav className="ph-tabs" aria-label="Sheet ca dạy" role="tablist">
+          {TABS.map(t => (
+            <button key={t.key} role="tab" aria-selected={tab === t.key} className={`t-${t.key}` + (tab === t.key ? ' on' : '')} onClick={() => setTab(t.key)} title={t.sub}>
+              <Icon name={t.icon} size={17} />{t.label}
+            </button>
+          ))}
+        </nav>
+      </header>
       {!classes || !entries ? <Loading /> : tab === 'bao-cao'
         ? <Report month={repMonth} setMonth={setRepMonth} classes={classes} entries={entries} api={api}
             open={(l, d) => { setDate(d); setTab(l); }} />
@@ -125,8 +128,13 @@ function Sheet({ loai, date, setDate, classes, entries, api }: { loai: Loai; dat
   };
 
   return (
-    <div className="cd-sheet">
-      <section className="card cd-day">
+    <div className={'cd-sheet s-' + loai}>
+      <section className="card cd-day cd-block">
+        <div className="cd-bh">
+          <i className="cd-bh-ico"><Icon name={loai === 'chinh' ? 'school' : 'teacher'} size={20} /></i>
+          <div><h3>Lớp đã dạy trong ngày</h3><small>{LOAI_LABEL[loai]} {LOAI_SUB[loai]} · bấm vào lớp để tích</small></div>
+          <span className="cd-bh-pill"><b>{dayCa}</b> ca</span>
+        </div>
         <div className="cd-datebar">
           <button className="icon-btn" onClick={() => setDate(addDays(date, -1))} aria-label="Ngày trước"><Icon name="prev" size={18} /></button>
           <label className="cd-date">
@@ -135,7 +143,6 @@ function Sheet({ loai, date, setDate, classes, entries, api }: { loai: Loai; dat
           </label>
           <button className="icon-btn" onClick={() => setDate(addDays(date, 1))} aria-label="Ngày sau"><Icon name="next" size={18} /></button>
           {date !== today() && <button className="btn ghost small" onClick={() => setDate(today())}>Hôm nay</button>}
-          <span className="cd-daysum"><b>{dayCa}</b> ca hôm nay · <b>{monthCa}</b> ca {monthLabel(monthOf(date)).toLowerCase()}</span>
         </div>
 
         {!active.length ? (
@@ -170,11 +177,26 @@ function Sheet({ loai, date, setDate, classes, entries, api }: { loai: Loai; dat
         )}
       </section>
 
-      <MonthCal date={date} setDate={setDate} entries={entries.filter(e => e.loai === loai)} />
+      <aside className="cd-side">
+        <section className="card cd-block cd-msum">
+          <div className="cd-bh">
+            <i className="cd-bh-ico"><Icon name="coins" size={20} /></i>
+            <div><h3>{monthLabel(monthOf(date))}</h3><small>{LOAI_LABEL[loai]}</small></div>
+          </div>
+          <div className="cd-msum-grid">
+            <div><b>{monthCa}</b><span>ca đã dạy</span></div>
+            <div><b>{new Set(entries.filter(e => e.loai === loai).map(e => e.ngay)).size}</b><span>ngày có dạy</span></div>
+            <div className="wide"><b>{money(entries.filter(e => e.loai === loai).reduce((n, e) => n + e.so_ca * e.don_gia, 0))}</b><span>thành tiền tạm tính</span></div>
+          </div>
+        </section>
+        <MonthCal date={date} setDate={setDate} entries={entries.filter(e => e.loai === loai)} />
+      </aside>
 
-      <section className="card cd-manage">
-        <button className="cd-manage-h" onClick={() => setManage(v => !v)} aria-expanded={manage}>
-          <Icon name="users" size={18} /><b>Lớp của tôi · {LOAI_LABEL[loai]}</b><span className="muted">({mine.length})</span><Icon name={manage ? 'up' : 'down'} size={16} />
+      <section className="card cd-manage cd-block">
+        <button className="cd-bh cd-manage-h" onClick={() => setManage(v => !v)} aria-expanded={manage}>
+          <i className="cd-bh-ico"><Icon name="users" size={20} /></i>
+          <div><h3>Lớp của tôi · {LOAI_LABEL[loai]} <span className="muted">({mine.length})</span></h3><small>Danh sách lớp, đơn giá mỗi ca, buổi hay dạy</small></div>
+          <span className="cd-bh-tog"><Icon name={manage ? 'up' : 'down'} size={18} /></span>
         </button>
         {manage && <ClassManager loai={loai} classes={classes} api={api} />}
       </section>
@@ -213,12 +235,12 @@ function MonthCal({ date, setDate, entries }: { date: string; setDate: (d: strin
   const cells = [...Array(lead).fill(null), ...Array.from({ length: last }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`)];
   const t = today();
   return (
-    <section className="card cd-cal">
-      <div className="cd-cal-h">
+    <section className="card cd-cal cd-block">
+      <div className="cd-bh">
+        <i className="cd-bh-ico"><Icon name="calendar" size={20} /></i>
+        <div><h3>Lịch dạy</h3><small>{monthLabel(ym)}</small></div>
         <button className="icon-btn" onClick={() => setDate(`${addMonths(ym, -1)}-01`)} aria-label="Tháng trước"><Icon name="prev" size={16} /></button>
-        <b>{monthLabel(ym)}</b>
         <button className="icon-btn" onClick={() => setDate(`${addMonths(ym, 1)}-01`)} aria-label="Tháng sau"><Icon name="next" size={16} /></button>
-        <span className="muted small">{ca.size} ngày có dạy · {[...ca.values()].reduce((a, b) => a + b, 0)} ca</span>
       </div>
       <div className="cd-grid" role="grid">
         {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(d => <span key={d} className="cd-wd">{d}</span>)}
@@ -229,6 +251,7 @@ function MonthCal({ date, setDate, entries }: { date: string; setDate: (d: strin
           </button>
         ))}
       </div>
+      <div className="cd-legend"><span><i className="l-has" />Có dạy (số = số ca)</span><span><i className="l-today" />Hôm nay</span><span><i className="l-sel" />Đang xem</span></div>
     </section>
   );
 }
@@ -375,6 +398,9 @@ function Report({ month, setMonth, classes, entries, api, open }: {
       ['Tổng hợp theo lớp'], ['Loại', 'Lớp', 'Số buổi', 'Số ca', 'Đơn giá', 'Thành tiền', 'Các ngày'],
       ...byClass.map(g => [LOAI_LABEL[g.loai], g.ten, g.buoi, g.ca, g.gia.size === 1 ? [...g.gia][0] : 'nhiều mức', g.tien, g.ngay.join(' '),]),
       ['', 'Tổng', rows.length, rows.reduce((n, e) => n + e.so_ca, 0), '', rows.reduce((n, e) => n + e.so_ca * e.don_gia, 0), ''],
+      [], ['Bảng chấm công'], ['Lớp', ...monthDays(month).map(d => `${Number(d.slice(8))} ${THU_NGAN[parseDay(d).getDay()]}`), 'Tổng ca', 'Thành tiền'],
+      ...gridRows(loai, classes, entries).map(r => [`${r.name} (${r.loai === 'chinh' ? 'chính' : 'thêm'})`, ...monthDays(month).map(d => r.cells.get(d)?.so_ca || ''),
+        [...r.cells.values()].reduce((n, e) => n + e.so_ca, 0), [...r.cells.values()].reduce((n, e) => n + e.so_ca * e.don_gia, 0)]),
       [], ['Chi tiết theo ngày'], ['Ngày', 'Thứ', 'Loại', 'Lớp', 'Buổi', 'Số ca', 'Đơn giá', 'Thành tiền', 'Ghi chú'],
       ...rows.map(e => [shortDay(e.ngay) + '/' + e.ngay.slice(0, 4), THU[parseDay(e.ngay).getDay()], LOAI_LABEL[e.loai], e.ten_lop, buoiLabel(e.buoi), e.so_ca, e.don_gia, e.so_ca * e.don_gia, e.note]),
     ];
@@ -402,16 +428,18 @@ function Report({ month, setMonth, classes, entries, api, open }: {
       </div>
 
       <h2 className="cd-print-title">Báo cáo ca dạy {monthLabel(month).toLowerCase()}{loai ? ` · ${LOAI_LABEL[loai]}` : ''}</h2>
-      <div className="kt-stats cd-stats">
-        <div><b>{S.chinh.ca}</b><span>Ca chính · {money(S.chinh.tien)}</span></div>
-        <div><b>{S.them.ca}</b><span>Ca dạy thêm · {money(S.them.tien)}</span></div>
-        <div><b>{S.all.ca}</b><span>Tổng ca · {days} ngày dạy</span></div>
-        <div><b>{money(loai ? S[loai].tien : S.all.tien)}</b><span>Tổng tiền{loai ? ` (${LOAI_LABEL[loai].toLowerCase()})` : ''}</span></div>
+      <div className="cd-tiles">
+        <div className="cd-tile t-chinh"><i><Icon name="school" size={20} /></i><span>Ca dạy chính</span><b>{S.chinh.ca} <small>ca</small></b><em>{money(S.chinh.tien)}</em></div>
+        <div className="cd-tile t-them"><i><Icon name="teacher" size={20} /></i><span>Ca dạy thêm</span><b>{S.them.ca} <small>ca</small></b><em>{money(S.them.tien)}</em></div>
+        <div className="cd-tile t-all"><i><Icon name="calendar" size={20} /></i><span>Tổng cộng</span><b>{S.all.ca} <small>ca</small></b><em>{days} ngày có dạy</em></div>
+        <div className="cd-tile t-money"><i><Icon name="coins" size={20} /></i><span>Tổng tiền{loai ? ` · ${loai === 'chinh' ? 'ca chính' : 'ca thêm'}` : ''}</span><b className="cd-money-big">{money(loai ? S[loai].tien : S.all.tien)}</b><em>{monthLabel(month)}</em></div>
       </div>
+
+      <MonthGrid month={month} loai={loai} classes={classes} entries={entries} api={api} />
 
       {!rows.length ? <p className="card muted">Tháng này chưa tích ca nào{loai ? ` ở sheet ${LOAI_LABEL[loai].toLowerCase()}` : ''}.</p> : <>
         <section className="card">
-          <h3 style={{ marginTop: 0 }}>Theo lớp</h3>
+          <h3 className="cd-h3"><Icon name="users" size={18} />Tổng hợp theo lớp</h3>
           <div className="dm-tablewrap"><table className="t dm-table cd-table">
             <thead><tr><th>Loại</th><th>Lớp</th><th className="n">Số buổi</th><th className="n">Số ca</th><th className="n">Đơn giá</th><th className="n">Thành tiền</th><th>Các ngày</th></tr></thead>
             <tbody>
@@ -429,7 +457,7 @@ function Report({ month, setMonth, classes, entries, api, open }: {
         </section>
 
         <section className="card">
-          <h3 style={{ marginTop: 0 }}>Chi tiết theo ngày</h3>
+          <h3 className="cd-h3"><Icon name="book" size={18} />Chi tiết theo ngày</h3>
           <div className="dm-tablewrap"><table className="t dm-table cd-table">
             <thead><tr><th>Ngày</th><th>Lớp</th><th>Loại</th><th>Buổi</th><th className="n">Số ca</th><th className="n">Thành tiền</th><th>Ghi chú</th></tr></thead>
             <tbody>
@@ -452,3 +480,116 @@ function Report({ month, setMonth, classes, entries, api, open }: {
   );
 }
 
+
+/* ========== Bảng chấm công tháng: dòng = lớp, cột = ngày ========== */
+type GridRow = { key: string; loai: Loai; name: string; lop: DayLop | null; cells: Map<string, CaDay> };
+function gridRows(loai: '' | Loai, classes: DayLop[], entries: CaDay[]): GridRow[] {
+  const rows = new Map<string, GridRow>();
+  (['chinh', 'them'] as Loai[]).filter(l => !loai || l === loai).forEach(l => {
+    classes.filter(c => c.loai === l && c.active).forEach(c => rows.set(`l${c.id}`, { key: `l${c.id}`, loai: l, name: c.name, lop: c, cells: new Map() }));
+  });
+  entries.filter(e => !loai || e.loai === loai).forEach(e => {
+    const lop = e.lop_id ? classes.find(c => c.id === e.lop_id) || null : null;
+    const key = lop ? `l${lop.id}` : `n${e.loai}|${fold(e.ten_lop)}`;
+    const r = rows.get(key) || { key, loai: e.loai, name: lop?.name || e.ten_lop, lop, cells: new Map() };
+    const old = r.cells.get(e.ngay);
+    r.cells.set(e.ngay, old ? { ...old, so_ca: old.so_ca + e.so_ca } : e);
+    rows.set(key, r);
+  });
+  return [...rows.values()].sort((a, b) => a.loai.localeCompare(b.loai) || (a.lop?.sort_order ?? 999) - (b.lop?.sort_order ?? 999) || a.name.localeCompare(b.name, 'vi'));
+}
+const monthDays = (ym: string) => { const n = parseDay(monthRange(ym).to).getDate(); return Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`); };
+
+function MonthGrid({ month, loai, classes, entries, api }: { month: string; loai: '' | Loai; classes: DayLop[]; entries: CaDay[]; api: Api }) {
+  const rows = gridRows(loai, classes, entries);
+  const days = monthDays(month);
+  const t = today();
+  const [edit, setEdit] = useState<string | null>(null);
+  const [val, setVal] = useState('');
+  const dayTotal = (d: string) => rows.reduce((n, r) => n + (r.cells.get(d)?.so_ca || 0), 0);
+  const rowCa = (r: GridRow) => [...r.cells.values()].reduce((n, e) => n + e.so_ca, 0);
+  const rowTien = (r: GridRow) => [...r.cells.values()].reduce((n, e) => n + e.so_ca * e.don_gia, 0);
+
+  const done = useRef<string | null>(null);
+  const startEdit = (r: GridRow, d: string) => { if (!r.lop && !r.cells.get(d)) return; done.current = null; setEdit(`${r.key}|${d}`); setVal(String(r.cells.get(d)?.so_ca || '')); };
+  const commit = async (r: GridRow, d: string, next?: { r: GridRow; d: string }) => {
+    const k = `${r.key}|${d}`;
+    if (done.current === k) return;
+    done.current = k;
+    if (next) startEdit(next.r, next.d); else setEdit(null);
+    const n = Math.max(0, Math.min(20, Math.round(Number(val) || 0)));
+    const e = entries.find(x => x.ngay === d && (r.lop ? x.lop_id === r.lop.id : !x.lop_id && x.loai === r.loai && fold(x.ten_lop) === fold(r.name)));
+    if (!n && e) {
+      api.setEntries(es => (es || []).filter(x => x.id !== e.id));
+      const { error } = await sb.from('ca_day').delete().eq('id', e.id);
+      if (error) { api.fail(error.message); api.reloadEntries(); } else api.say(`Đã xóa ${r.name} · ${shortDay(d)}`);
+    } else if (n && e && e.so_ca !== n) {
+      api.setEntries(es => (es || []).map(x => (x.id === e.id ? { ...x, so_ca: n } : x)));
+      const { error } = await sb.from('ca_day').update({ so_ca: n, updated_at: new Date().toISOString() }).eq('id', e.id);
+      if (error) { api.fail(error.message); api.reloadEntries(); } else api.say(`${r.name} · ${shortDay(d)}: ${n} ca`);
+    } else if (n && !e && r.lop) {
+      const row = { owner_id: api.uid, lop_id: r.lop.id, ngay: d, loai: r.loai, ten_lop: r.lop.name, so_ca: n, buoi: r.lop.buoi, don_gia: r.lop.don_gia, note: '' };
+      const { data, error } = await sb.from('ca_day').insert(row).select().single();
+      if (error) { api.fail(error.message); api.reloadEntries(); } else { api.setEntries(es => [...(es || []), data as CaDay]); api.say(`${r.name} · ${shortDay(d)}: ${n} ca`); }
+    }
+  };
+  const move = (ri: number, di: number) => {
+    const r = rows[ri], d = days[di];
+    return r && d && (r.lop || r.cells.get(d)) ? { r, d } : undefined;
+  };
+
+  let lastLoai: Loai | null = null;
+  return (
+    <section className="card cg-card">
+      <div className="cg-head">
+        <h3 style={{ margin: 0 }}><Icon name="calendar" size={20} />Bảng chấm công {monthLabel(month).toLowerCase()}</h3>
+        <span className="muted small no-print">Bấm vào ô để gõ số ca (0 hoặc để trống = xóa) · Enter lưu, Tab sang ô bên phải</span>
+      </div>
+      {!rows.length ? <p className="muted" style={{ margin: 0 }}>Chưa có lớp nào. Thêm lớp ở sheet Ca dạy chính hoặc Ca dạy thêm.</p> : (
+        <div className="cg-wrap">
+          <table className="cg">
+            <thead>
+              <tr><th className="cg-name">Lớp</th>{days.map(d => { const w = parseDay(d).getDay(); return <th key={d} className={'cg-day' + (w === 0 || w === 6 ? ' we' : '') + (d === t ? ' td' : '')}><b>{Number(d.slice(8))}</b><small>{THU_NGAN[w]}</small></th>; })}<th className="cg-sum">Tổng ca</th><th className="cg-sum">Thành tiền</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((r, ri) => {
+                const head = !loai && r.loai !== lastLoai ? (lastLoai = r.loai, <tr key={'h' + r.loai} className={'cg-group g-' + r.loai}><td className="cg-name"><span>{LOAI_LABEL[r.loai]}</span></td><td colSpan={days.length + 2} /></tr>) : null;
+                return [head, (
+                  <tr key={r.key} className={'g-' + r.loai}>
+                    <td className="cg-name"><b>{r.name}</b>{r.lop?.don_gia ? <small>{money(r.lop.don_gia)}/ca</small> : null}</td>
+                    {days.map((d, di) => {
+                      const e = r.cells.get(d), w = parseDay(d).getDay(), k = `${r.key}|${d}`;
+                      return (
+                        <td key={d} className={'cg-c' + (w === 0 || w === 6 ? ' we' : '') + (e ? ' has' : '') + (d === t ? ' td' : '')}>
+                          {edit === k ? (
+                            <input className="cg-in" autoFocus inputMode="numeric" value={val} aria-label={`${r.name} ngày ${shortDay(d)}`}
+                              onChange={x => setVal(x.target.value.replace(/\D/g, '').slice(0, 2))}
+                              onBlur={() => commit(r, d)}
+                              onKeyDown={x => {
+                                if (x.key === 'Enter') { x.preventDefault(); commit(r, d, move(ri + 1, di)); }
+                                else if (x.key === 'Tab') { x.preventDefault(); commit(r, d, move(ri, di + (x.shiftKey ? -1 : 1))); }
+                                else if (x.key === 'Escape') { done.current = k; setEdit(null); }
+                              }} />
+                          ) : (
+                            <button type="button" onClick={() => startEdit(r, d)} disabled={!r.lop && !e} title={e ? [buoiLabel(e.buoi), e.note].filter(Boolean).join(' · ') || undefined : undefined}
+                              aria-label={`${r.name} ${dayLabel(d)}: ${e ? e.so_ca + ' ca' : 'chưa dạy'}`}>{e ? e.so_ca : ''}{e?.note ? <i aria-hidden="true">•</i> : null}</button>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className="cg-sum"><b>{rowCa(r) || ''}</b></td>
+                    <td className="cg-sum">{rowTien(r) ? money(rowTien(r)) : ''}</td>
+                  </tr>
+                )];
+              })}
+            </tbody>
+            <tfoot>
+              <tr><td className="cg-name">Tổng / ngày</td>{days.map(d => { const w = parseDay(d).getDay(); return <td key={d} className={w === 0 || w === 6 ? 'we' : ''}>{dayTotal(d) || ''}</td>; })}
+                <td className="cg-sum"><b>{rows.reduce((n, r) => n + rowCa(r), 0)}</b></td><td className="cg-sum"><b>{money(rows.reduce((n, r) => n + rowTien(r), 0))}</b></td></tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
