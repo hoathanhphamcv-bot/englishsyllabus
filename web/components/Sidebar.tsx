@@ -24,6 +24,7 @@ const TEACH: Item[] = [
   { href: '/soan/kiem-tra', label: 'Bài kiểm tra', icon: 'aplus', c: '#ffd36b' },
   { href: '/soan/khoi', label: 'Khối lớp', icon: 'gradcap', c: '#c9b6ff' },
   { href: '/soan/danh-muc', label: 'Danh mục', icon: 'catalog', c: '#9be7ff' },
+  { href: '/soan/ca-day', label: 'Ca dạy', icon: 'calendar', c: '#ffcf7a' },
   { href: '/soan/ket-qua', label: 'Kết quả trận', icon: 'trophy', c: '#ffbf80' },
 ];
 const ACC: Item = { href: '/soan/tai-khoan', label: 'Tài khoản GV', icon: 'teacher', c: '#7fe0c4' };

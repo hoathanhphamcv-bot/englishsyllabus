@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { sb } from '@/lib/supabase';
 import { RequireTeacher, useMe } from '@/components/Auth';
 
-const TABS = [{ href: '/soan', label: 'Tổng quan' }, { href: '/soan/nhap-word', label: 'Nhập từ Word' }, { href: '/soan/kiem-tra', label: 'Kiểm tra' }, { href: '/soan/khoi', label: 'Khối lớp' }, { href: '/soan/danh-muc', label: 'Danh mục' }, { href: '/soan/ket-qua', label: 'Kết quả trận' }];
+const TABS = [{ href: '/soan', label: 'Tổng quan' }, { href: '/soan/nhap-word', label: 'Nhập từ Word' }, { href: '/soan/kiem-tra', label: 'Kiểm tra' }, { href: '/soan/khoi', label: 'Khối lớp' }, { href: '/soan/danh-muc', label: 'Danh mục' }, { href: '/soan/ca-day', label: 'Ca dạy' }, { href: '/soan/ket-qua', label: 'Kết quả trận' }];
 
 /** Thanh tab khu soạn bài; admin có thêm tab Tài khoản (kèm số tài khoản chờ duyệt) */
 function SoanTabs() {
