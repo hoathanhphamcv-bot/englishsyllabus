@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import Link from 'next/link';
 import { sb, must, configured } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
@@ -29,9 +30,8 @@ export default function TestList() {
 
   return (
     <main className="wrap page">
-      <p className="eyebrow">Dành cho học sinh</p>
-      <h1>Bài <em>kiểm tra</em></h1>
-      <p className="muted" style={{ maxWidth: 680, margin: '6px 0 0' }}>Chọn khối lớp của em, chọn bài thầy cô giao, nhập tên và lớp rồi làm lần lượt từng phần. Làm xong em xem được điểm và bảng xếp hạng.</p>
+      <PageHead crumbs={[{ label: 'Trang chủ', href: '/' }, { label: 'Kiểm tra' }]} title="Bài kiểm tra" icon="exam" tone="#b7791f"
+        sub="Chọn khối lớp của em, chọn bài thầy cô giao, nhập tên và lớp rồi làm lần lượt từng phần. Làm xong em xem được điểm và bảng xếp hạng." />
       {error && <Msg text={error} kind="err" />}
       {!data ? <Loading /> : !tests.length ? <p className="card muted" style={{ marginTop: 22 }}>Hiện chưa có bài kiểm tra nào đang mở.</p> : (
         <>

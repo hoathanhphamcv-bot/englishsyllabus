@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import Link from 'next/link';
 import { sb, must, configured } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
@@ -17,10 +18,9 @@ export default function TemplatesPage() {
   if (error) return <main className="wrap page"><Msg text={error} kind="err" /></main>;
   if (!data) return <main className="wrap page"><Loading /></main>;
   return (
-    <main className="wrap page">
-      <p className="eyebrow">Thư viện</p>
-      <h1>Mẫu <em>trò chơi</em></h1>
-      <p className="muted" style={{ maxWidth: 720, margin: '6px 0 0' }}>Mỗi mẫu là một kiểu trò chơi với luật riêng. Khi soạn bài, chọn mẫu rồi lấy từ vựng hoặc câu hỏi của bài để tạo trò chơi. Bấm “Chơi thử” để xem với dữ liệu mẫu.</p>
+    <main className="wrap page stack">
+      <PageHead crumbs={[{ label: 'Trang chủ', href: '/' }, { label: 'Mẫu trò chơi' }]} title="Mẫu trò chơi" icon="puzzle" tone="#d6336c"
+        sub="Mỗi mẫu là một kiểu trò chơi với luật riêng. Khi soạn bài, chọn mẫu rồi lấy từ vựng hoặc câu hỏi của bài để tạo trò chơi. Bấm “Chơi thử” để xem với dữ liệu mẫu." />
       <div className="tpl-grid">
         {data.map(t => {
           const teams = t.teams_max ? (t.teams_min === t.teams_max ? `${t.teams_max} đội` : `${t.teams_min}–${t.teams_max} đội`) : 'Cả lớp';

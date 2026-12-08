@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -50,17 +51,17 @@ export default function LessonEditor() {
 
   return (
     <main className="wrap page" style={{ ['--gc' as string]: grade?.color }}>
-      <div className="crumbs"><Link href="/soan">Soạn bài</Link><span>›</span><span>{grade?.name}</span></div>
-      <div className="row between" style={{ alignItems: 'flex-start' }}><div className="stack" style={{ gap: 6 }}><h1 style={{ margin: 0 }}>Unit {lesson.unit}: {lesson.title}</h1><div><OwnerChip owner={lesson.owner_id} names={names} /></div></div>
-        <div className="actions">
-          <Link className="btn ghost small" href={`/in/phieu/${lesson.id}`}><Icon name="print" size={16} />In phiếu</Link>
-          <Link className="btn ghost small" href={`/in/the/${lesson.id}`}><Icon name="flashcard" size={16} />In thẻ từ</Link>
-          {canEdit && <Link className="btn ghost small" href={`/soan/nhap-word?bai=${lesson.id}`}><Icon name="plan" size={16} />Nhập thêm từ Word</Link>}
-          <Link className="btn ghost small" href={`/b/${lesson.id}`}>Xem trang bài</Link>
-        </div></div>
-      <div className="tabs" role="tablist" style={{ marginTop: 12 }}>
-        {tabs.map(([k, l, ic]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); say(''); }}><Icon name={ic} size={16} />{l}</button>)}
-      </div>
+      <PageHead crumbs={[{ label: 'Soạn bài', href: '/soan' }, { label: grade?.name || 'Chưa xếp khối', href: grade ? `/k/${grade.id}` : undefined }, { label: `Unit ${lesson.unit}` }]}
+        title={`Unit ${lesson.unit}: ${lesson.title}`} icon="bookpen" tone={grade?.color}
+        sub={<OwnerChip owner={lesson.owner_id} names={names} />}
+        right={<>
+          <Link className="btn ghost small" href={`/in/phieu/${lesson.id}`}><Icon name="print" size={15} />In phiếu</Link>
+          <Link className="btn ghost small" href={`/in/the/${lesson.id}`}><Icon name="flashcard" size={15} />In thẻ từ</Link>
+          {canEdit && <Link className="btn ghost small" href={`/soan/nhap-word?bai=${lesson.id}`}><Icon name="wordimp" size={15} />Nhập thêm từ Word</Link>}
+          <Link className="btn ghost small" href={`/b/${lesson.id}`}><Icon name="eye" size={15} />Xem trang bài</Link>
+        </>}
+        tabs={tabs.map(([k, l, ic]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); say(''); }}><Icon name={ic} size={16} />{l}</button>)} />
+      <div style={{ height: 14 }} />
       <Msg text={msg.t} kind={msg.k} />
       {!canEdit && ['info', 'vocab', 'q'].includes(tab) && <p className="readonly-note"><Icon name="lock" size={18} />Bài này của {names[lesson.owner_id || ''] || 'giáo viên khác'} — thầy/cô chỉ xem được. Trò chơi và giáo án thì vẫn tạo được cho bài này.</p>}
       <fieldset className="ro" disabled={!canEdit}>

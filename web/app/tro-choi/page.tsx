@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import { useState } from 'react';
 import Link from 'next/link';
 import { sb, must, configured } from '@/lib/supabase';
@@ -60,11 +61,8 @@ function GamesByGrade() {
 
   return (
     <main className="wrap page stack">
-      <div>
-        <p className="eyebrow" style={{ margin: 0 }}>Học tập</p>
-        <h1 style={{ margin: '2px 0 0' }}>Trò <em>chơi</em></h1>
-        <p className="muted" style={{ margin: '6px 0 0' }}>Các trò chơi đã soạn theo từng khối lớp và Unit. Bấm Chơi để chiếu lên màn hình.</p>
-      </div>
+      <PageHead crumbs={[{ label: 'Trang chủ', href: '/' }, { label: 'Trò chơi' }]} title="Trò chơi" icon="play"
+        sub="Các trò chơi đã soạn theo từng khối lớp và Unit. Bấm Chơi để chiếu lên màn hình." right={<Link className="btn ghost small" href="/mau"><Icon name="puzzle" size={15} />Mẫu trò chơi</Link>} />
       <GradeTabs grades={grades} count={count} value={khoi} onChange={setKhoi} />
       <div className="dm-tools">
         <label className="f">Tìm<input className="in" value={q} onChange={e => setQ(e.target.value)} placeholder="Tên trò chơi, bài, Unit…" /></label>

@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import { useState } from 'react';
 import Link from 'next/link';
 import { sb } from '@/lib/supabase';
@@ -34,7 +35,7 @@ export default function CreateAccount() {
   const [made, setMade] = useState<Made | null>(null);
   const [copied, setCopied] = useState(false);
 
-  if (!me?.isAdmin) return <main className="wrap page stack"><h1>Tạo tài khoản</h1><p className="readonly-note"><Icon name="lock" size={18} />Chỉ admin được tạo tài khoản.</p></main>;
+  if (!me?.isAdmin) return <main className="wrap page stack"><PageHead crumbs={[{ label: 'Quản trị' }, { label: 'Tạo tài khoản' }]} title="Tạo tài khoản" icon="userplus" /><p className="readonly-note"><Icon name="lock" size={18} />Chỉ admin được tạo tài khoản.</p></main>;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,11 +58,8 @@ export default function CreateAccount() {
 
   return (
     <main className="wrap page stack acc-new" style={{ gap: 20 }}>
-      <div>
-        <p className="eyebrow">Admin</p>
-        <h1>Tạo <em>tài khoản</em></h1>
-        <p className="muted">Tạo tài khoản cho giáo viên mới. Tài khoản dùng được ngay, không cần duyệt. Xem tất cả tài khoản ở <Link href="/soan/tai-khoan">Quản lý tài khoản</Link>.</p>
-      </div>
+      <PageHead crumbs={[{ label: 'Quản trị' }, { label: 'Tài khoản giáo viên', href: '/soan/tai-khoan' }, { label: 'Tạo tài khoản' }]} title="Tạo tài khoản" icon="userplus" tone="#d6336c"
+        sub={<>Tạo tài khoản cho giáo viên mới. Tài khoản dùng được ngay, không cần duyệt. Xem tất cả tài khoản ở <Link href="/soan/tai-khoan">Tài khoản giáo viên</Link>.</>} />
 
       {made ? (
         <section className="card acc-done">

@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import { useState } from 'react';
 import Link from 'next/link';
 import { sb, must } from '@/lib/supabase';
@@ -28,7 +29,7 @@ export default function Accounts() {
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState<{ text: string; kind?: 'ok' | 'err' }>({ text: '' });
 
-  if (!me?.isAdmin) return <main className="wrap page stack"><h1>Tài khoản</h1><p className="readonly-note"><Icon name="lock" size={18} />Chỉ admin được quản lý tài khoản.</p></main>;
+  if (!me?.isAdmin) return <main className="wrap page stack"><PageHead crumbs={[{ label: 'Quản trị' }, { label: 'Tài khoản giáo viên' }]} title="Tài khoản giáo viên" icon="teacher" /><p className="readonly-note"><Icon name="lock" size={18} />Chỉ admin được quản lý tài khoản.</p></main>;
   if (error) return <main className="wrap page"><Msg text={/profiles|schema cache|relation/i.test(error) ? 'Chưa bật phân quyền trên Supabase. Chạy file supabase/012_phan_quyen.sql trong SQL Editor một lần rồi tải lại trang.' : error} kind="err" /></main>;
   if (!data) return <main className="wrap page"><Loading /></main>;
   const { users, lessons, games, tests } = data;
@@ -47,12 +48,9 @@ export default function Accounts() {
 
   return (
     <main className="wrap page stack">
-      <div>
-        <p className="eyebrow" style={{ margin: 0 }}>Admin</p>
-        <h1 style={{ margin: '2px 0 0' }}>Tài khoản <em>giáo viên</em></h1>
-        <p className="muted" style={{ margin: '6px 0 0' }}>Duyệt giáo viên mới đăng ký, khóa tài khoản, cấp quyền admin. Mỗi giáo viên chỉ sửa được bài do mình tạo; admin sửa được tất cả.</p>
-      </div>
-      <div className="row"><Link className="btn" href="/soan/tao-tai-khoan"><Icon name="userplus" size={18} />Tạo tài khoản</Link></div>
+      <PageHead crumbs={[{ label: 'Quản trị' }, { label: 'Tài khoản giáo viên' }]} title="Tài khoản giáo viên" icon="teacher" tone="#0e7fbd"
+        sub="Duyệt giáo viên mới đăng ký, khóa tài khoản, cấp quyền admin. Mỗi giáo viên chỉ sửa được bài do mình tạo; admin sửa được tất cả."
+        right={<Link className="btn" href="/soan/tao-tai-khoan"><Icon name="userplus" size={18} />Tạo tài khoản</Link>} />
       <Msg text={msg.text} kind={msg.kind} />
       <div className="kt-stats">
         <div><b>{by('pending')}</b><span>Chờ duyệt</span></div>

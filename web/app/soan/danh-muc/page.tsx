@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import { useMemo, useState } from 'react';
 import { sb, must } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
@@ -45,7 +46,7 @@ export default function DanhMuc() {
 
   if (error) return (
     <main className="wrap page stack">
-      <h1>Danh mục</h1>
+      <PageHead crumbs={[{ label: 'Soạn bài', href: '/soan' }, { label: 'Danh mục' }]} title="Danh mục" icon="catalog" tone="#0e7fbd" />
       <Msg text={/danh_muc/.test(error) ? 'Chưa có bảng Danh mục trên Supabase — cần chạy file supabase/017_danh_muc.sql.' : error} kind="err" />
     </main>
   );
@@ -174,13 +175,8 @@ export default function DanhMuc() {
 
   return (
     <main className="wrap page stack">
-      <div className="kt-head-row">
-        <div>
-          <p className="eyebrow" style={{ margin: 0 }}>Quản lý</p>
-          <h1 style={{ margin: '2px 0 0' }}>Danh <em>mục</em></h1>
-          <p className="muted" style={{ margin: '6px 0 0' }}>Lớp học, năm học, chủ đề… dùng chung cho cả trang web.</p>
-        </div>
-      </div>
+      <PageHead crumbs={[{ label: 'Soạn bài', href: '/soan' }, { label: 'Danh mục' }]} title="Danh mục" icon="catalog" tone="#0e7fbd"
+        sub="Lớp học, năm học, chủ đề… dùng chung cho cả trang web." />
       <Msg text={msg.t} kind={msg.k} />
 
       <div className="dm-layout">

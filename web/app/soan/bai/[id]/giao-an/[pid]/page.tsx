@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import { ClassInput } from '@/components/ClassInput';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -80,13 +81,13 @@ export default function PlanEditor() {
   return (
     <main className="wrap page stack" style={{ ['--gc' as string]: grade?.color, gap: 20 }}>
       <div>
-        <div className="crumbs"><Link href="/soan">Soạn bài</Link><span>›</span><Link href={`/soan/bai/${id}?tab=plans`}>Unit {lesson.unit}: {lesson.title}</Link><span>›</span><span>Giáo án</span></div>
-        <div className="row between"><h1>{isNew ? 'Soạn giáo án mới' : 'Sửa giáo án'}</h1>
-          <div className="actions">
+        <PageHead crumbs={[{ label: 'Soạn bài', href: '/soan' }, { label: `Unit ${lesson.unit}: ${lesson.title}`, href: `/soan/bai/${id}?tab=plans` }, { label: 'Giáo án' }]}
+          title={isNew ? 'Soạn giáo án mới' : 'Sửa giáo án'} icon="plan" tone={grade?.color}
+          right={<>
             {!isNew && <Link className="btn ghost" href={`/in/giao-an/${pid}`}><Icon name="print" size={18} />In</Link>}
             <button className="btn ghost" onClick={() => save(false)}>Lưu</button>
             <button className="btn" onClick={() => save(true)}><Icon name="teach" size={18} />Lưu và dạy</button>
-          </div></div>
+          </>} />
         <Msg text={msg.t} kind={msg.k} />
       </div>
 

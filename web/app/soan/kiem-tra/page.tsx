@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -65,14 +66,9 @@ export default function TestAdmin() {
 
   return (
     <main className="wrap page stack">
-      <div className="kt-head-row">
-        <div>
-          <p className="eyebrow" style={{ margin: 0 }}>Quản lý</p>
-          <h1 style={{ margin: '2px 0 0' }}>Bài <em>kiểm tra</em></h1>
-          <p className="muted" style={{ margin: '6px 0 0' }}>Soạn đề, mở/đóng cho học sinh và xem kết quả từng em.</p>
-        </div>
-        <button className="btn" onClick={create} disabled={busy}><Icon name="plus" size={18} />Tạo bài kiểm tra{khoi && khoi !== 'none' ? ` (${grades.find(g => g.id === khoi)?.name || ''})` : ''}</button>
-      </div>
+      <PageHead crumbs={[{ label: 'Soạn bài', href: '/soan' }, { label: 'Bài kiểm tra' }]} title="Bài kiểm tra" icon="aplus" tone="#b7791f"
+        sub="Soạn đề, mở/đóng cho học sinh và xem kết quả từng em."
+        right={<button className="btn" onClick={create} disabled={busy}><Icon name="plus" size={18} />Tạo bài kiểm tra{khoi && khoi !== 'none' ? ` (${grades.find(g => g.id === khoi)?.name || ''})` : ''}</button>} />
       <Msg text={msg.text} kind={msg.kind} />
       <GradeTabs grades={grades} count={k => data.tests.filter(t => !k || keyOf(t) === k).length} value={khoi} onChange={setKhoi} />
       {!tests.length && <p className="card muted">{data.tests.length ? 'Khối này chưa có bài kiểm tra nào. Bấm “Tạo bài kiểm tra” để tạo bài cho khối này.' : 'Chưa có bài kiểm tra nào. Bấm “Tạo bài kiểm tra” để bắt đầu.'}</p>}

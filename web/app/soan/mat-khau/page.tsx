@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import { useState } from 'react';
 import { sb } from '@/lib/supabase';
 import { Icon } from '@/components/Icon';
@@ -23,7 +24,7 @@ export default function ChangePassword() {
   };
   return (
     <main className="wrap page stack" style={{ gap: 20 }}>
-      <div><p className="eyebrow">Tài khoản</p><h1>Đổi <em>mật khẩu</em></h1></div>
+      <PageHead crumbs={[{ label: 'Tài khoản' }, { label: 'Đổi mật khẩu' }]} title="Đổi mật khẩu" icon="key" />
       <form className="card acc-form" onSubmit={submit}>
         <label className="f">Mật khẩu mới
           <input className="in" type={show ? 'text' : 'password'} value={pw} onChange={e => setPw(e.target.value)} minLength={8} required autoComplete="new-password" />

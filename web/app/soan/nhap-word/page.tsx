@@ -1,5 +1,6 @@
 'use client';
 /* Nhập giáo án từ file Word: đọc bảng từ vựng + câu trắc nghiệm A–D, giáo viên xem lại, chọn đáp án rồi lưu thành bài. */
+import { PageHead } from '@/components/PageHead';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -130,10 +131,8 @@ function ImportWord() {
 
   return (
     <main className="wrap page stack" style={{ gap: 22 }}>
-      <div>
-        <h1>Nhập giáo án từ file Word</h1>
-        <p className="muted" style={{ maxWidth: 760, margin: 0 }}>Chọn file Word (.docx) có <b>bảng từ vựng</b> (cột Words, POS, IPA, Meaning) và <b>câu trắc nghiệm</b> dạng “Question 1. … A. … B. … C. … D. …”. App đọc file ngay trên máy, cho thầy/cô xem lại và chọn đáp án, rồi tạo thành bài học như các bài hiện có.</p>
-      </div>
+      <PageHead crumbs={[{ label: 'Soạn bài', href: '/soan' }, { label: 'Nhập từ Word' }]} title="Nhập bài học từ Word" icon="wordimp" tone="#2457c5"
+        sub={<>Chọn file Word (.docx) có <b>bảng từ vựng</b> (cột Words, POS, IPA, Meaning) và <b>câu trắc nghiệm</b> dạng “Question 1. … A. … B. … C. … D. …”. App đọc file ngay trên máy, cho thầy/cô xem lại và chọn đáp án, rồi tạo thành bài học như các bài hiện có.</>} />
 
       <label className={'imp-drop' + (drag ? ' on' : '')} onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
         onDrop={e => { e.preventDefault(); setDrag(false); open(e.dataTransfer.files?.[0]); }}>

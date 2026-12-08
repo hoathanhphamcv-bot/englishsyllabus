@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import { useClassNames } from '@/lib/danhmuc';
 import { useState } from 'react';
 import { sb, must } from '@/lib/supabase';
@@ -37,7 +38,7 @@ export default function Results() {
 
   return (
     <main className="wrap page stack">
-      <h1>Kết quả trận đấu</h1>
+      <PageHead crumbs={[{ label: 'Soạn bài', href: '/soan' }, { label: 'Kết quả trận' }]} title="Kết quả trận đấu" icon="trophy" tone="#e0730b" sub="Các trận đã chơi trên lớp: lọc theo lớp, bài, ngày." />
       <div className="card g4">
         <label className="f">Lớp<input className="in" list="cls" value={cls} onChange={e => setCls(e.target.value)} placeholder="Ví dụ: 8A1" /><datalist id="cls">{classes.map(c => <option key={c} value={c} />)}</datalist></label>
         <label className="f">Bài<select className="in" value={lid} onChange={e => setLid(e.target.value)}><option value="">Tất cả</option>{lessons.map(l => <option key={l.id} value={l.id}>{lname(l.id)}: {l.title}</option>)}</select></label>

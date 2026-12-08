@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { sb, must, configured } from '@/lib/supabase';
@@ -36,15 +37,13 @@ export default function GradePage() {
 
   return (
     <main className="wrap page" style={{ ['--gc' as string]: grade.color }}>
-      <div className="crumbs"><Link href="/">Trang chủ</Link><span>›</span><span>{grade.name}</span></div>
-      <div className="row" style={{ marginBottom: 18 }}>
-        <span className="grade-badge">{grade.short || grade.name.slice(0, 2)}</span>
-        <div><h1 style={{ margin: 0 }}>{grade.name}</h1><span className="muted">{grade.curriculum && `${grade.curriculum} · `}{lessons.length} bài đã soạn</span></div>
-      </div>
-      <div className="row gg-quick">
-        <Link className="btn ghost" href={`/tro-choi?khoi=${grade.id}`}><Icon name="play" size={16} />Trò chơi của {grade.name} ({nGames})</Link>
-        <Link className="btn ghost" href={`/kiem-tra?khoi=${grade.id}`}><Icon name="exam" size={16} />Bài kiểm tra của {grade.name} ({tests.length})</Link>
-      </div>
+      <PageHead crumbs={[{ label: 'Trang chủ', href: '/' }, { label: grade.name }]} title={grade.name} icon="gradcap" tone={grade.color}
+        sub={`${grade.curriculum ? grade.curriculum + ' · ' : ''}${lessons.length} bài đã soạn`}
+        right={<>
+          <Link className="btn ghost small" href={`/tro-choi?khoi=${grade.id}`}><Icon name="play" size={15} />Trò chơi ({nGames})</Link>
+          <Link className="btn ghost small" href={`/kiem-tra?khoi=${grade.id}`}><Icon name="exam" size={15} />Bài kiểm tra ({tests.length})</Link>
+        </>} />
+      <div style={{ height: 16 }} />
       {!units.length && !extra.length && <p className="empty">Khối này chưa có bài nào.</p>}
       <div className="grid">
         {units.flatMap(u => u.lessons.length

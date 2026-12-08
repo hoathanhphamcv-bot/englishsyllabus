@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -64,10 +65,9 @@ export default function Dashboard() {
 
   return (
     <main className="wrap page stack" style={{ gap: 26 }}>
-      <div className="row between">
-        <div><h1>Soạn bài</h1><span className="muted">{grades.length} khối · {lessons.length} bài · {games.length} trò chơi · {vs.length} từ vựng · {qs.length} câu hỏi</span></div>
-        <div className="row"><Link className="btn" href="/soan/nhap-word"><Icon name="plan" size={18} />Nhập giáo án từ Word</Link>{me?.isAdmin && <Link className="btn ghost" href="/soan/khoi">Quản lý khối lớp</Link>}</div>
-      </div>
+      <PageHead crumbs={[{ label: 'Soạn bài', href: '/soan' }, { label: 'Tổng quan' }]} title="Tổng quan soạn bài" icon="board"
+        sub={`${grades.length} khối · ${lessons.length} bài · ${games.length} trò chơi · ${vs.length} từ vựng · ${qs.length} câu hỏi`}
+        right={<><Link className="btn" href="/soan/nhap-word"><Icon name="wordimp" size={18} />Nhập bài học từ Word</Link>{me?.isAdmin && <Link className="btn ghost" href="/soan/khoi">Quản lý khối lớp</Link>}</>} />
       <Msg text={msg.t} kind={msg.k} />
       {todo.length > 0 && <section className="card">
         <h2>Việc dở dang</h2>
@@ -79,7 +79,7 @@ export default function Dashboard() {
         return (
           <section key={g.id} style={{ ['--gc' as string]: g.color }}>
             <div className="row between" style={{ marginBottom: 10 }}>
-              <div className="row"><span className="grade-badge" style={{ width: 44, height: 44, fontSize: 20, borderRadius: 12 }}>{g.short || g.name.slice(0, 2)}</span><h2 style={{ margin: 0 }}>{g.name}</h2></div>
+              <div className="row"><span className="grade-badge" style={{ width: 32, height: 32, fontSize: 16, borderRadius: 9 }}>{g.short || g.name.slice(0, 2)}</span><h2 style={{ margin: 0 }}>{g.name}</h2></div>
               <button className="btn small" onClick={() => startAdd(g)}>Thêm bài</button>
             </div>
             {adding === g.id && <form className="card row" style={{ marginBottom: 12, alignItems: 'flex-end' }} onSubmit={e => { e.preventDefault(); create(g); }}>

@@ -1,4 +1,6 @@
 'use client';
+import { Icon } from '@/components/Icon';
+import { PageHead } from '@/components/PageHead';
 import { useState } from 'react';
 import { sb, must } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
@@ -24,7 +26,7 @@ export default function GradesAdmin() {
   const [msg, setMsg] = useState<{ t: string; k?: 'ok' | 'err' }>({ t: '' });
   if (error) return <main className="wrap page"><Msg text={error} kind="err" /></main>;
   if (!data) return <main className="wrap page"><Loading /></main>;
-  if (!me?.isAdmin) return <main className="wrap page stack"><h1>Khối lớp</h1><p className="readonly-note">Chỉ admin được thêm, sửa hoặc sắp xếp khối lớp.</p><ul>{data.grades.map(g => <li key={g.id}>{g.name} · {g.curriculum}</li>)}</ul></main>;
+  if (!me?.isAdmin) return <main className="wrap page stack"><PageHead crumbs={[{ label: 'Soạn bài', href: '/soan' }, { label: 'Khối lớp' }]} title="Khối lớp" icon="gradcap" tone="#6d4fd1" /><p className="readonly-note">Chỉ admin được thêm, sửa hoặc sắp xếp khối lớp.</p><ul>{data.grades.map(g => <li key={g.id}>{g.name} · {g.curriculum}</li>)}</ul></main>;
   const { grades, lessons } = data;
   const count = (id: string) => lessons.filter(l => l.grade_id === id).length;
   const say = (t: string, k?: 'ok' | 'err') => setMsg({ t, k });
@@ -70,7 +72,8 @@ export default function GradesAdmin() {
 
   return (
     <main className="wrap page stack">
-      <div className="row between"><h1>Khối lớp</h1>{edit === null && <button className="btn" onClick={() => open()}>Thêm khối lớp</button>}</div>
+      <PageHead crumbs={[{ label: 'Soạn bài', href: '/soan' }, { label: 'Khối lớp' }]} title="Khối lớp" icon="gradcap" tone="#6d4fd1" sub="Các khối lớp hiện ở trang chủ; kéo thứ tự, đổi màu, tên chương trình."
+        right={edit === null ? <button className="btn" onClick={() => open()}><Icon name="plus" size={16} />Thêm khối lớp</button> : undefined} />
       <Msg text={msg.t} kind={msg.k} />
       {edit === 'new' && form}
       {!grades.length && edit !== 'new' && <p className="empty">Chưa có khối lớp nào.</p>}

@@ -1,4 +1,5 @@
 'use client';
+import { PageHead } from '@/components/PageHead';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -92,8 +93,8 @@ export default function GameBuilder() {
 
   return (
     <main className="wrap page stack">
-      <div className="crumbs"><Link href="/soan">Soạn bài</Link><span>›</span><Link href={`/soan/bai/${lesson.id}`}>Unit {lesson.unit}: {lesson.title}</Link><span>›</span><span>{isNew ? 'Tạo trò chơi' : 'Sửa trò chơi'}</span></div>
-      <h1>{isNew ? 'Tạo trò chơi' : `Sửa: ${game?.title}`}</h1>
+      <PageHead crumbs={[{ label: 'Soạn bài', href: '/soan' }, { label: `Unit ${lesson.unit}: ${lesson.title}`, href: `/soan/bai/${lesson.id}` }, { label: isNew ? 'Tạo trò chơi' : 'Sửa trò chơi' }]}
+        title={isNew ? 'Tạo trò chơi' : `Sửa: ${game?.title}`} icon="play" />
       <div className="steps">
         <section className="step">
           <h3>Chọn mẫu trò chơi</h3>
