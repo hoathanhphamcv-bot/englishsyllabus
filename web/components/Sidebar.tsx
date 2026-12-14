@@ -119,8 +119,9 @@ export default function Sidebar() {
               const on = isOn(path, it.href), b = badgeOf(it);
               return (
                 <li key={it.href}>
-                  <Link href={it.href} className={'side-sl' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined}>
-                    <span>{it.label}</span>
+                  <Link href={it.href} className={'side-sl' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} style={{ ['--ic' as string]: it.c }}>
+                    <span className="side-si"><Icon name={it.icon} size={16} /></span>
+                    <span className="side-sl-t">{it.label}</span>
                     {b > 0 && <span className="badge-n side-badge" aria-label={`${b} chờ duyệt`}>{b}</span>}
                   </Link>
                 </li>

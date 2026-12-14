@@ -7,7 +7,7 @@ import { useMe } from '@/components/Auth';
 import { Loading, Msg } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { LOAIS, LOAI_LABEL, loaiOrder, type DayLop } from '@/lib/caday';
-import { readText, readXlsx, type Grid } from '@/lib/tkb-import';
+import { makeXlsx, readText, readXlsx, type Grid } from '@/lib/tkb-import';
 import {
   BANDS, LH_MISSING, avg, bandOf, f1, fmtScore, isMissing, isoDay, nameKey, parseRoster, parseScore, parseScores, rangeOf, shortDay, to10,
   type BaiDiem, type Diem, type HocSinh, type RepData, type RepRow,
@@ -30,6 +30,25 @@ async function gridOf(f: File): Promise<Grid> {
   if (/\.(csv|txt|tsv)$/i.test(f.name)) return readText(await f.text());
   throw new Error('Chỉ nhận file .xlsx hoặc .csv. File .xls cũ: mở bằng Excel rồi “Lưu thành” .xlsx.');
 }
+const slug = (s: string) => nameKey(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'lop';
+/** Tải file .xlsx về máy */
+function saveXlsx(sheets: Parameters<typeof makeXlsx>[0], filename: string) {
+  const blob = new Blob([makeXlsx(sheets) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+/** File mẫu danh sách lớp: cột STT, Họ và tên, Mã HS (để trống tên → tự bỏ qua) */
+function rosterTemplate(lopName: string) {
+  saveXlsx([
+    { name: 'Danh sách', rows: [['STT', 'Họ và tên', 'Mã HS'], ...Array.from({ length: 45 }, (_, i) => [String(i + 1), '', ''])], widths: [7, 34, 14] },
+    { name: 'Hướng dẫn', widths: [100], rows: [['Hướng dẫn nhập danh sách lớp ' + lopName],
+      ['Trang “Danh sách”: gõ họ và tên mỗi em vào cột “Họ và tên”, mỗi dòng một em (ví dụ: Nguyễn Văn An).'],
+      ['Cột “Mã HS” không bắt buộc. Cột STT và các dòng để trống tên sẽ tự bỏ qua — không cần xóa.'],
+      ['Có thể tách 2 cột “Họ đệm” + “Tên” thay cho cột “Họ và tên”; thêm cột ngày sinh, địa chỉ… cũng không sao.'],
+      ['Lưu file rồi vào Lớp học → tab Học sinh → Nhập danh sách → chọn file. Em đã có trong lớp sẽ tự bỏ qua.']] },
+  ], `mau-danh-sach-lop-${slug(lopName)}.xlsx`);
+}
+
 /** Lấy theo lô (tránh URL quá dài khi lọc nhiều id) */
 async function inChunks<T>(ids: number[], q: (part: number[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
   const out: T[] = [];
@@ -178,7 +197,7 @@ function Roster({ lop, uid, say }: { lop: DayLop; uid: string; say: Say }) {
           <input className="in" value={name} onChange={e => setName(e.target.value)} maxLength={80} placeholder="Gõ họ tên học sinh rồi Enter" aria-label="Họ tên học sinh mới" />
           <button className="btn small" disabled={!name.trim()}><Icon name="plus" size={15} />Thêm em</button>
         </form>
-        {imp && <RosterImport existing={list} onAdd={addMany} onClose={() => setImp(false)} />}
+        {imp && <RosterImport lopName={lop.name} existing={list} onAdd={addMany} onClose={() => setImp(false)} />}
       </section>
 
       <section className="card" style={{ padding: 0, overflow: 'auto' }}>
@@ -223,7 +242,7 @@ function Roster({ lop, uid, say }: { lop: DayLop; uid: string; say: Say }) {
   );
 }
 
-function RosterImport({ existing, onAdd, onClose }: { existing: HocSinh[]; onAdd: (rows: { name: string; ma: string }[]) => void; onClose: () => void }) {
+function RosterImport({ lopName, existing, onAdd, onClose }: { lopName: string; existing: HocSinh[]; onAdd: (rows: { name: string; ma: string }[]) => void; onClose: () => void }) {
   const [paste, setPaste] = useState('');
   const [file, setFile] = useState<{ name: string; rows: { name: string; ma: string }[] } | null>(null);
   const [err, setErr] = useState('');
@@ -257,6 +276,7 @@ function RosterImport({ existing, onAdd, onClose }: { existing: HocSinh[]; onAdd
       )}
       <div className="row">
         <button className="btn small" disabled={!fresh.length} onClick={() => onAdd(fresh)}><Icon name="plus" size={14} />Thêm {fresh.length || ''} em vào lớp</button>
+        <button className="btn ghost small" onClick={() => rosterTemplate(lopName)}><Icon name="download" size={14} />Tải file mẫu (.xlsx)</button>
         <button className="btn ghost small" onClick={onClose}>Đóng</button>
       </div>
     </div>
@@ -440,7 +460,10 @@ function ScoreSheet({ bai, lop, hs, uid, say, onSaved, onEdit, onDelete }: {
         <button className={'btn ghost small' + (tool === 'online' ? ' on' : '')} onClick={() => setTool(tool === 'online' ? '' : 'online')}><Icon name="aplus" size={14} />Lấy từ bài kiểm tra online</button>
         <span className="lh-sum">{vals.length}/{rows.length} em có điểm{vals.length ? <> · TB <b>{f1(avg(vals.map(v => to10(v, thang))))}</b> · cao nhất {fmtScore(Math.max(...vals))} · thấp nhất {fmtScore(Math.min(...vals))}</> : ''}</span>
       </div>
-      {tool === 'imp' && <ScoreImport thang={thang} onFill={p => { const r = fillByName(p); say(`Đã điền ${r.hit} điểm theo tên${r.miss.length ? ` · không khớp tên: ${r.miss.slice(0, 6).join(', ')}${r.miss.length > 6 ? '…' : ''}` : ''} — kiểm tra rồi bấm Lưu điểm.`, r.miss.length ? 'err' : 'ok'); }} onClose={() => setTool('')} />}
+      {tool === 'imp' && <ScoreImport thang={thang} onTemplate={() => saveXlsx([
+        { name: 'Bảng điểm', rows: [['STT', 'Họ và tên', 'Điểm'], ...rows.map((h, i) => [String(i + 1), h.name, dr[h.id]?.d || ''])], widths: [7, 34, 12] },
+        { name: 'Hướng dẫn', widths: [100], rows: [[`Bảng điểm ${bai.ten} · ${shortDay(bai.ngay)} · lớp ${lop.name}`], [`Gõ điểm vào cột “Điểm” (thang ${fmtScore(thang)}; dùng dấu phẩy hoặc chấm: 8,5 hay 8.5). Để trống = chưa có điểm.`], ['Không cần giữ đúng thứ tự dòng: hệ thống khớp theo họ tên (không phân biệt dấu, hoa/thường).'], ['Lưu file rồi bấm “Nhập điểm từ Excel / dán” → chọn file → “Điền điểm theo tên” → kiểm tra → Lưu điểm.']] },
+      ], `diem-${slug(lop.name)}-${bai.ngay}-${slug(bai.ten)}.xlsx`)} onFill={p => { const r = fillByName(p); say(`Đã điền ${r.hit} điểm theo tên${r.miss.length ? ` · không khớp tên: ${r.miss.slice(0, 6).join(', ')}${r.miss.length > 6 ? '…' : ''}` : ''} — kiểm tra rồi bấm Lưu điểm.`, r.miss.length ? 'err' : 'ok'); }} onClose={() => setTool('')} />}
       {tool === 'online' && <OnlineImport lop={lop} thang={thang} onFill={(p, testId) => {
         const r = fillByName(p);
         sb.from('bai_diem').update({ test_id: testId }).eq('id', bai.id).then(() => undefined);
@@ -477,7 +500,7 @@ function ScoreSheet({ bai, lop, hs, uid, say, onSaved, onEdit, onDelete }: {
   );
 }
 
-function ScoreImport({ thang, onFill, onClose }: { thang: number; onFill: (p: { name: string; diem: number | null }[]) => void; onClose: () => void }) {
+function ScoreImport({ thang, onFill, onClose, onTemplate }: { thang: number; onTemplate: () => void; onFill: (p: { name: string; diem: number | null }[]) => void; onClose: () => void }) {
   const [paste, setPaste] = useState('');
   const [file, setFile] = useState<{ name: string; grid: Grid } | null>(null);
   const [err, setErr] = useState('');
@@ -503,6 +526,7 @@ function ScoreImport({ thang, onFill, onClose }: { thang: number; onFill: (p: { 
       ) : <p className="msg err" style={{ margin: 0 }}>Không thấy cột họ tên và cột điểm.</p>)}
       <div className="row">
         <button className="btn small" disabled={!ok.length} onClick={() => onFill(ok.map(r => ({ name: r.name, diem: r.diem })))}><Icon name="check" size={14} />Điền {ok.length || ''} điểm theo tên</button>
+        <button className="btn ghost small" onClick={onTemplate}><Icon name="download" size={14} />Tải file mẫu (có sẵn tên lớp)</button>
         <button className="btn ghost small" onClick={onClose}>Đóng</button>
       </div>
     </div>
