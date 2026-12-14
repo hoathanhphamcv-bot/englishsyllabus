@@ -155,11 +155,20 @@ function Entry({ test, onStart }: { test: Test; onStart: (r: Run) => void }) {
   const [cls, setCls] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  useEffect(() => { try { const p = JSON.parse(localStorage.getItem(PROFILE) || 'null'); if (p) { setName(p.name || ''); setCls(p.classroom || ''); } } catch { /* bỏ qua */ } }, []);
+  const list = st.classes; // có danh sách lớp: học sinh chọn, không tự gõ
+  useEffect(() => {
+    try {
+      const p = JSON.parse(localStorage.getItem(PROFILE) || 'null'); if (!p) return;
+      setName(p.name || '');
+      const c = String(p.classroom || '');
+      setCls(list.length ? list.find(x => x.toLowerCase() === c.trim().toLowerCase()) || '' : c);
+    } catch { /* bỏ qua */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const go = async (e: React.FormEvent) => {
     e.preventDefault();
     const n = name.trim(), c = cls.trim();
-    if (!n || !c) { setErr('Em điền tên và lớp nhé.'); return; }
+    if (!n || !c) { setErr(list.length ? 'Em điền tên và chọn lớp nhé.' : 'Em điền tên và lớp nhé.'); return; }
+    if (list.length && !list.includes(c)) { setErr('Em chọn lớp trong danh sách nhé.'); return; }
     setBusy(true); setErr('');
     try {
       const token = await startAttempt(test.id, n, c);
@@ -169,7 +178,7 @@ function Entry({ test, onStart }: { test: Test; onStart: (r: Run) => void }) {
         token, name: n, classroom: c, started, sec: 0, idx: 0, drafts: {}, first: {}, solved: [], taps: {}, retry: {}, done: false,
         plan: makePlan(test), mode: st.mode, deadline: st.minutes ? started + st.minutes * 60000 : undefined,
       });
-    } catch (x) { setErr(/đóng|tên/.test(String((x as Error).message)) ? String((x as Error).message) : 'Không kết nối được máy chủ. Em thử lại nhé.'); }
+    } catch (x) { setErr(/đóng|tên|lớp/.test(String((x as Error).message)) ? String((x as Error).message) : 'Không kết nối được máy chủ. Em thử lại nhé.'); }
     setBusy(false);
   };
   return (
@@ -197,7 +206,12 @@ function Entry({ test, onStart }: { test: Test; onStart: (r: Run) => void }) {
           </p>
           <form className="kt-entry" onSubmit={go}>
             <label className="f">Name (Tên)<input className="in" value={name} onChange={e => setName(e.target.value)} maxLength={60} autoComplete="off" required /></label>
-            <label className="f">Class (Lớp)<ClassInput className="in" value={cls} onChange={e => setCls(e.target.value)} maxLength={40} required /></label>
+            <label className="f">Class (Lớp){list.length
+              ? <select className="in" value={cls} onChange={e => setCls(e.target.value)} required>
+                  <option value="">— Chọn lớp của em —</option>
+                  {list.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              : <ClassInput className="in" value={cls} onChange={e => setCls(e.target.value)} maxLength={40} required />}</label>
             <button className="btn kt-go" disabled={busy}><Icon name="play" size={18} />{busy ? 'Đang vào…' : 'Bắt đầu làm bài'}</button>
             {test.show_board && <small className="muted">Tên, lớp, điểm và thời gian hoàn thành sẽ hiện trên bảng xếp hạng.</small>}
             {err && <p className="msg err" role="status">{err}</p>}

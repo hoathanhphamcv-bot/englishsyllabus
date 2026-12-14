@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { sb, must } from '@/lib/supabase';
 import { fold } from '@/lib/util';
 import {
-  BUOI, LOAI_LABEL, LOAI_SUB, THU, THU_NGAN, addDays, addMonths, buoiLabel, dayLabel, money, monthLabel, monthOf, monthRange,
+  BUOI, LOAIS, LOAI_ICON, LOAI_LABEL, LOAI_SHORT, LOAI_SUB, loaiOrder, THU, THU_NGAN, addDays, addMonths, buoiLabel, dayLabel, money, monthLabel, monthOf, monthRange,
   num, parseDay, parseMoney, shortDay, today, type Buoi, type CaDay, type DayLop, type Loai,
   EXTRA, HT, THU_TKB, THU_TKB_NGAN, htLabel, htOf, kyOf, thuOf, type HinhThuc, type TkbKy, type TkbLich,
 } from '@/lib/caday';
@@ -16,8 +16,7 @@ import { Icon } from '@/components/Icon';
 
 type Tab = Loai | 'tkb' | 'bao-cao';
 const TABS: { key: Tab; label: string; sub: string; icon: string }[] = [
-  { key: 'chinh', label: LOAI_LABEL.chinh, sub: LOAI_SUB.chinh, icon: 'school' },
-  { key: 'them', label: LOAI_LABEL.them, sub: LOAI_SUB.them, icon: 'teacher' },
+  ...LOAIS.map(l => ({ key: l as Tab, label: LOAI_LABEL[l], sub: LOAI_SUB[l], icon: LOAI_ICON[l] })),
   { key: 'tkb', label: 'Thời khóa biểu', sub: 'lịch dạy trong tuần theo kỳ', icon: 'calendar' },
   { key: 'bao-cao', label: 'Báo cáo tháng', sub: 'số ca, lớp, ngày, tiền', icon: 'chart' },
 ];
@@ -76,7 +75,7 @@ export default function CaDayPage() {
   );
 
   const api = {
-    uid, say: setToast, fail: (m: string) => setToast('!' + m),
+    uid, say: setToast, fail: (m: string) => setToast('!' + (/loai_check/.test(m) ? BO_TRO_MISSING : m)),
     setEntries, reloadEntries: () => loadEntries(month), reloadClasses: loadClasses,
     kys: kys || [], lich, setLich, reloadTkb: loadTkb, tkbErr,
   };
@@ -105,6 +104,7 @@ type Api = {
   setEntries: React.Dispatch<React.SetStateAction<CaDay[] | null>>; reloadEntries: () => void; reloadClasses: () => Promise<void>;
   kys: TkbKy[]; lich: TkbLich[]; setLich: React.Dispatch<React.SetStateAction<TkbLich[]>>; reloadTkb: () => Promise<void>; tkbErr: string;
 };
+const BO_TRO_MISSING = 'Chưa bật sheet Dạy bổ trợ trên Supabase — cần chạy file supabase/021_day_bo_tro.sql.';
 const TKB_MISSING = 'Chưa có bảng Thời khóa biểu trên Supabase — cần chạy file supabase/020_tkb.sql.';
 
 /* ========== Sheet: tích lớp đã dạy trong ngày ========== */
@@ -158,9 +158,9 @@ function Sheet({ loai, date, setDate, classes, entries, api }: { loai: Loai; dat
     <div className={'cd-sheet s-' + loai}>
       <section className="card cd-day cd-block">
         <div className="cd-bh">
-          <i className="cd-bh-ico"><Icon name={loai === 'chinh' ? 'school' : 'teacher'} size={20} /></i>
+          <i className="cd-bh-ico"><Icon name={LOAI_ICON[loai]} size={20} /></i>
           <div><h3>Lớp đã dạy trong ngày</h3><small>{LOAI_LABEL[loai]} {LOAI_SUB[loai]} · bấm vào lớp để tích</small></div>
-          <button className="btn small cd-add" onClick={() => { setManage(true); setAddReq(n => n + 1); setTimeout(() => document.querySelector('.cd-manage')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }}><Icon name="plus" size={15} />Thêm lớp{loai === 'them' ? ' dạy thêm' : ''}</button>
+          <button className="btn small cd-add" onClick={() => { setManage(true); setAddReq(n => n + 1); setTimeout(() => document.querySelector('.cd-manage')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }}><Icon name="plus" size={15} />Thêm lớp{loai === 'them' ? ' dạy thêm' : loai === 'bo_tro' ? ' bổ trợ' : ''}</button>
           <span className="cd-bh-pill"><b>{dayCa}</b> ca</span>
         </div>
         <div className="cd-datebar">
@@ -434,7 +434,7 @@ function ClassManager({ loai, classes, api, addReq }: { loai: Loai; classes: Day
 
   const form = (
     <div className="dm-form cd-form" onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); save(); } if (e.key === 'Escape') setEdit(null); }}>
-      <label className="f">Tên lớp<input className="in" autoFocus value={d.name} maxLength={80} onChange={e => setD({ ...d, name: e.target.value })} placeholder={loai === 'chinh' ? '8A1' : 'Lớp kèm nhà bạn An'} list={loai === 'chinh' && catalog.length ? 'cd-catalog' : undefined} /></label>
+      <label className="f">Tên lớp<input className="in" autoFocus value={d.name} maxLength={80} onChange={e => setD({ ...d, name: e.target.value })} placeholder={loai === 'chinh' ? '8A1' : loai === 'bo_tro' ? 'Bổ trợ 9A2' : 'Lớp kèm nhà bạn An'} list={loai === 'chinh' && catalog.length ? 'cd-catalog' : undefined} /></label>
       {loai === 'chinh' && <datalist id="cd-catalog">{catalog.map(n => <option key={n} value={n} />)}</datalist>}
       <label className="f">Đơn giá / ca<input className="in" inputMode="numeric" value={d.don_gia} onChange={e => setD({ ...d, don_gia: e.target.value })} onBlur={() => setD(x => ({ ...x, don_gia: x.don_gia ? num(parseMoney(x.don_gia)) : '' }))} placeholder="150.000 hoặc 150k" /></label>
       <label className="f">Buổi hay dạy<select className="in" value={d.buoi} onChange={e => setD({ ...d, buoi: e.target.value as Buoi })}><option value="">—</option>{BUOI.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}</select></label>
@@ -485,13 +485,14 @@ function ClassManager({ loai, classes, api, addReq }: { loai: Loai; classes: Day
 }
 
 /* ========== Báo cáo tháng ========== */
+const LOAI_CHIP: Record<Loai, string> = { chinh: 'ok', them: 'warn', bo_tro: 'cd-botro' };
 function Report({ month, setMonth, classes, entries, api, open, goTkb }: {
   month: string; setMonth: (m: string) => void; classes: DayLop[]; entries: CaDay[]; api: Api; open: (l: Loai, d: string) => void; goTkb: () => void;
 }) {
   const [loai, setLoai] = useState<'' | Loai>('');
-  const rows = useMemo(() => entries.filter(e => !loai || e.loai === loai).sort((a, b) => a.ngay.localeCompare(b.ngay) || a.loai.localeCompare(b.loai) || a.ten_lop.localeCompare(b.ten_lop, 'vi')), [entries, loai]);
+  const rows = useMemo(() => entries.filter(e => !loai || e.loai === loai).sort((a, b) => a.ngay.localeCompare(b.ngay) || loaiOrder(a.loai) - loaiOrder(b.loai) || a.ten_lop.localeCompare(b.ten_lop, 'vi')), [entries, loai]);
   const sum = (l?: Loai) => entries.filter(e => !l || e.loai === l).reduce((a, e) => ({ ca: a.ca + e.so_ca, tien: a.tien + e.so_ca * e.don_gia, buoi: a.buoi + 1 }), { ca: 0, tien: 0, buoi: 0 });
-  const S = { chinh: sum('chinh'), them: sum('them'), all: sum() };
+  const S = { chinh: sum('chinh'), them: sum('them'), bo_tro: sum('bo_tro'), all: sum() };
   const days = new Set(rows.map(e => e.ngay)).size;
 
   // gom theo lớp
@@ -504,7 +505,7 @@ function Report({ month, setMonth, classes, entries, api, open, goTkb }: {
     g.buoi++; g.ca += e.so_ca; g.tien += e.so_ca * e.don_gia; g.gia.add(e.don_gia); g.ngay.push(shortDay(e.ngay).slice(0, 2) + (e.so_ca > 1 ? `(${e.so_ca})` : '') + (tag ? ` ${tag}` : ''));
     groups.set(k, g);
   });
-  const byClass = [...groups.values()].sort((a, b) => a.loai.localeCompare(b.loai) || a.ten.localeCompare(b.ten, 'vi'));
+  const byClass = [...groups.values()].sort((a, b) => loaiOrder(a.loai) - loaiOrder(b.loai) || a.ten.localeCompare(b.ten, 'vi'));
   const htStr = (m: Map<HinhThuc, number>) => EXTRA.filter(h => m.get(h.key)).map(h => `${h.label} ${m.get(h.key)}`).join(', ');
   // ca theo hình thức (chỉ ca chính ở trung tâm)
   const htSum = HT.map(h => { const es = entries.filter(e => e.loai === 'chinh' && htOf(e) === h.key); return { ...h, ca: es.reduce((n, e) => n + e.so_ca, 0), tien: es.reduce((n, e) => n + e.so_ca * e.don_gia, 0) }; });
@@ -559,7 +560,7 @@ function Report({ month, setMonth, classes, entries, api, open, goTkb }: {
       ['', 'Tổng', rows.length, rows.reduce((n, e) => n + e.so_ca, 0), '', '', rows.reduce((n, e) => n + e.so_ca * e.don_gia, 0), ''],
       [], ['Ca chính theo hình thức'], ['Hình thức', 'Số ca', 'Thành tiền'], ...htSum.map(h => [h.label, h.ca, h.tien]),
       [], ['Bảng chấm công'], ['Lớp', ...monthDays(month).map(d => `${Number(d.slice(8))} ${THU_NGAN[parseDay(d).getDay()]}`), 'Tổng ca', 'Thành tiền'],
-      ...gridRows(loai, classes, entries).map(r => [`${r.name} (${r.loai === 'chinh' ? 'chính' : 'thêm'})`, ...monthDays(month).map(d => r.cells.get(d)?.so_ca || ''),
+      ...gridRows(loai, classes, entries).map(r => [`${r.name} (${LOAI_SHORT[r.loai].toLowerCase()})`, ...monthDays(month).map(d => r.cells.get(d)?.so_ca || ''),
         [...r.cells.values()].reduce((n, e) => n + e.so_ca, 0), [...r.cells.values()].reduce((n, e) => n + e.tien, 0)]),
       [], ['Chi tiết theo ngày'], ['Ngày', 'Thứ', 'Loại', 'Hình thức', 'Lớp', 'Buổi', 'Số ca', 'Đơn giá', 'Thành tiền', 'Ghi chú'],
       ...rows.map(e => [shortDay(e.ngay) + '/' + e.ngay.slice(0, 4), THU[parseDay(e.ngay).getDay()], LOAI_LABEL[e.loai], htLabel(htOf(e)), e.ten_lop, buoiLabel(e.buoi), e.so_ca, e.don_gia, e.so_ca * e.don_gia, e.note]),
@@ -578,7 +579,7 @@ function Report({ month, setMonth, classes, entries, api, open, goTkb }: {
           <button className="icon-btn" onClick={() => setMonth(addMonths(month, 1))} aria-label="Tháng sau"><Icon name="next" size={18} /></button>
         </div>
         <div className="kt-kinds" role="radiogroup" aria-label="Loại ca">
-          {([['', 'Tất cả'], ['chinh', 'Ca chính'], ['them', 'Ca dạy thêm']] as const).map(([k, l]) => <button key={k} role="radio" aria-checked={loai === k} className={loai === k ? 'on' : ''} onClick={() => setLoai(k)}>{l}</button>)}
+          {([['', 'Tất cả'], ['chinh', 'Ca chính'], ['them', 'Ca dạy thêm'], ['bo_tro', 'Dạy bổ trợ']] as const).map(([k, l]) => <button key={k} role="radio" aria-checked={loai === k} className={loai === k ? 'on' : ''} onClick={() => setLoai(k)}>{l}</button>)}
         </div>
         <div className="row" style={{ marginLeft: 'auto' }}>
           {stale.length > 0 && <button className="btn ghost small" onClick={applyPrices} title="Một số ca đang theo giá cũ của lớp"><Icon name="reset" size={15} />Áp giá mới ({stale.length})</button>}
@@ -591,11 +592,12 @@ function Report({ month, setMonth, classes, entries, api, open, goTkb }: {
       <div className="cd-tiles">
         <div className="cd-tile t-chinh"><i><Icon name="school" size={20} /></i><span>Ca dạy chính</span><b>{S.chinh.ca} <small>ca</small></b><em>{money(S.chinh.tien)}</em></div>
         <div className="cd-tile t-them"><i><Icon name="teacher" size={20} /></i><span>Ca dạy thêm</span><b>{S.them.ca} <small>ca</small></b><em>{money(S.them.tien)}</em></div>
+        <div className="cd-tile t-bo_tro"><i><Icon name={LOAI_ICON.bo_tro} size={20} /></i><span>Dạy bổ trợ</span><b>{S.bo_tro.ca} <small>ca</small></b><em>{money(S.bo_tro.tien)}</em></div>
         <div className="cd-tile t-all"><i><Icon name="calendar" size={20} /></i><span>Tổng cộng</span><b>{S.all.ca} <small>ca</small></b><em>{days} ngày có dạy</em></div>
-        <div className="cd-tile t-money"><i><Icon name="coins" size={20} /></i><span>Tổng tiền{loai ? ` · ${loai === 'chinh' ? 'ca chính' : 'ca thêm'}` : ''}</span><b className="cd-money-big">{money(loai ? S[loai].tien : S.all.tien)}</b><em>{monthLabel(month)}</em></div>
+        <div className="cd-tile t-money"><i><Icon name="coins" size={20} /></i><span>Tổng tiền{loai ? ` · ${LOAI_LABEL[loai].toLowerCase()}` : ''}</span><b className="cd-money-big">{money(loai ? S[loai].tien : S.all.tien)}</b><em>{monthLabel(month)}</em></div>
       </div>
 
-      {loai !== 'them' && htSum.some(h => h.key !== 'lich' && h.ca) && (
+      {(!loai || loai === 'chinh') && htSum.some(h => h.key !== 'lich' && h.ca) && (
         <div className="cd-htsum">
           <span className="muted small">Ca chính ở trung tâm:</span>
           {htSum.filter(h => h.ca).map(h => <span key={h.key} className={'cd-httag h-' + h.key}>{h.label} <b>{h.ca}</b> ca{h.tien ? ` · ${money(h.tien)}` : ''}</span>)}
@@ -623,7 +625,7 @@ function Report({ month, setMonth, classes, entries, api, open, goTkb }: {
             <tbody>
               {byClass.map((g, i) => (
                 <tr key={i}>
-                  <td><span className={'chip ' + (g.loai === 'chinh' ? 'ok' : 'warn')}>{g.loai === 'chinh' ? 'Chính' : 'Thêm'}</span></td>
+                  <td><span className={'chip ' + LOAI_CHIP[g.loai]}>{LOAI_SHORT[g.loai]}</span></td>
                   <td><b>{g.ten}</b></td><td className="n">{g.buoi}</td><td className="n"><b>{g.ca}</b></td>
                   <td className="cd-days">{htStr(g.ht) || <span className="muted">—</span>}</td>
                   <td className="n">{g.gia.size === 1 ? money([...g.gia][0]) : 'nhiều mức'}</td><td className="n"><b>{money(g.tien)}</b></td>
@@ -645,7 +647,7 @@ function Report({ month, setMonth, classes, entries, api, open, goTkb }: {
                 return (
                   <tr key={e.id} className={newDay ? 'cd-newday' : ''}>
                     <td>{newDay && <button className="cd-daylink no-print-style" onClick={() => open(e.loai, e.ngay)} title="Mở ngày này để sửa">{THU_NGAN[parseDay(e.ngay).getDay()]} {shortDay(e.ngay)}</button>}</td>
-                    <td><b>{e.ten_lop}</b></td><td>{e.loai === 'chinh' ? 'Chính' : 'Thêm'}</td>
+                    <td><b>{e.ten_lop}</b></td><td>{LOAI_SHORT[e.loai]}</td>
                     <td>{htOf(e) === 'lich' ? <span className="muted">Theo lịch</span> : <span className={'cd-httag h-' + htOf(e)}>{htLabel(htOf(e))}</span>}</td><td>{buoiLabel(e.buoi) || '—'}</td>
                     <td className="n">{e.so_ca}</td><td className="n">{money(e.so_ca * e.don_gia)}</td><td className="dm-notecell">{e.note}</td>
                   </tr>
@@ -667,7 +669,7 @@ type Cell = { so_ca: number; tien: number; extra?: HinhThuc; lich?: CaDay; es: C
 type GridRow = { key: string; loai: Loai; name: string; lop: DayLop | null; cells: Map<string, Cell> };
 function gridRows(loai: '' | Loai, classes: DayLop[], entries: CaDay[]): GridRow[] {
   const rows = new Map<string, GridRow>();
-  (['chinh', 'them'] as Loai[]).filter(l => !loai || l === loai).forEach(l => {
+  LOAIS.filter(l => !loai || l === loai).forEach(l => {
     classes.filter(c => c.loai === l && c.active).forEach(c => rows.set(`l${c.id}`, { key: `l${c.id}`, loai: l, name: c.name, lop: c, cells: new Map() }));
   });
   entries.filter(e => !loai || e.loai === loai).forEach(e => {
@@ -682,7 +684,7 @@ function gridRows(loai: '' | Loai, classes: DayLop[], entries: CaDay[]): GridRow
     r.cells.set(e.ngay, c);
     rows.set(key, r);
   });
-  return [...rows.values()].sort((a, b) => a.loai.localeCompare(b.loai) || (a.lop?.sort_order ?? 999) - (b.lop?.sort_order ?? 999) || a.name.localeCompare(b.name, 'vi'));
+  return [...rows.values()].sort((a, b) => loaiOrder(a.loai) - loaiOrder(b.loai) || (a.lop?.sort_order ?? 999) - (b.lop?.sort_order ?? 999) || a.name.localeCompare(b.name, 'vi'));
 }
 const monthDays = (ym: string) => { const n = parseDay(monthRange(ym).to).getDate(); return Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`); };
 
@@ -733,7 +735,7 @@ function MonthGrid({ month, loai, classes, entries, api }: { month: string; loai
         <h3 style={{ margin: 0 }}><Icon name="calendar" size={20} />Bảng chấm công {monthLabel(month).toLowerCase()}</h3>
         <span className="muted small no-print">Bấm vào ô để gõ số ca (0 hoặc để trống = xóa) · Enter lưu, Tab sang ô bên phải</span>
       </div>
-      {!rows.length ? <p className="muted" style={{ margin: 0 }}>Chưa có lớp nào. Thêm lớp ở sheet Ca dạy chính hoặc Ca dạy thêm.</p> : (
+      {!rows.length ? <p className="muted" style={{ margin: 0 }}>Chưa có lớp nào. Thêm lớp ở sheet Ca dạy chính, Ca dạy thêm hoặc Dạy bổ trợ.</p> : (
         <div className="cg-wrap">
           <table className="cg">
             <thead>
@@ -792,7 +794,7 @@ function Tkb({ classes, api, goSheet }: { classes: DayLop[]; api: Api; goSheet: 
   const [form, setForm] = useState<null | 'new' | 'edit'>(kys.length ? null : 'new');
   const [sel, setSel] = useState<{ lop: number; thu: number } | null>(null);
   const [imp, setImp] = useState(false);
-  const rows = (['chinh', 'them'] as Loai[]).flatMap(l => classes.filter(c => c.loai === l && c.active));
+  const rows = LOAIS.flatMap(l => classes.filter(c => c.loai === l && c.active));
   const slots = ky ? api.lich.filter(l => l.ky_id === ky.id) : [];
   const slot = (lop: number, thu: number) => slots.find(l => l.lop_id === lop && l.thu === thu);
   const selSlot = sel ? slot(sel.lop, sel.thu) : undefined;

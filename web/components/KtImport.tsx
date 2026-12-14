@@ -3,7 +3,69 @@ import { useEffect, useMemo, useState } from 'react';
 import { sb, must } from '@/lib/supabase';
 import { LETTERS, letterToIndex } from '@/lib/util';
 import { scramble, splitSentence, type TestItem, type TestKind } from '@/lib/kiemtra';
+import { docxToTest, type DocTest } from '@/lib/docx';
 import { Icon } from './Icon';
+
+/** Đọc file Word người dùng chọn → câu chọn đáp án (đáp án đúng = phương án in đậm) */
+export async function readTestDocx(f: File): Promise<DocTest> {
+  if (!/\.docx$/i.test(f.name)) throw new Error(/\.doc$/i.test(f.name) ? 'File .doc cũ chưa đọc được: mở bằng Word rồi “Lưu thành” .docx.' : 'Hãy chọn file Word dạng .docx.');
+  const d = docxToTest(await f.arrayBuffer(), f.name);
+  if (!d.items.length) throw new Error('Không thấy câu hỏi nào. Mỗi câu cần dạng “Question 1. …” (hoặc “Câu 1. …”) và 4 phương án A. B. C. D.');
+  return d;
+}
+/** "Câu 3, 7, 12" (rút gọn khi dài) */
+export const qList = (ns: number[]) => ns.length > 12 ? `${ns.slice(0, 12).join(', ')}… (${ns.length} câu)` : ns.join(', ');
+
+/** Tải file Word (.docx) đề trắc nghiệm lên, xem trước rồi thêm vào phần */
+export function DocxImport({ onAdd, onClose }: { onAdd: (items: TestItem[], replace: boolean, instruction: string) => void; onClose: () => void }) {
+  const [res, setRes] = useState<(DocTest & { name: string }) | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true); setErr('');
+    try { setRes({ ...(await readTestDocx(f)), name: f.name }); }
+    catch (e) { setRes(null); setErr(String((e as Error).message || e)); }
+    setBusy(false);
+  };
+  const items = res?.items || [];
+  return (
+    <div className="kt-tool card stack">
+      <div className="kt-panel-head">
+        <h3 style={{ margin: 0 }}>Tải đề từ file Word</h3>
+        <button className="icon-btn" onClick={onClose} aria-label="Đóng"><Icon name="close" size={15} /></button>
+      </div>
+      <p className="muted" style={{ margin: 0 }}>Mỗi câu dạng <b>Question 1. …</b> (hoặc <b>Câu 1. …</b>) với 4 phương án <b>A. B. C. D.</b> Đáp án đúng là phương án được <b>in đậm</b> (gạch chân hoặc tô màu nền cũng được). File chỉ đọc trên máy, không gửi đi đâu.</p>
+      <label className="kt-drop" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); onFile(e.dataTransfer.files[0]); }}>
+        <Icon name="upload" size={22} />
+        <span><b>{busy ? 'Đang đọc…' : res ? 'Chọn file khác' : 'Chọn file Word (.docx)'}</b> hoặc kéo thả vào đây</span>
+        {res && <small>{res.name}</small>}
+        <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} aria-label="Chọn file Word" />
+      </label>
+      {err && <p className="msg err" style={{ margin: 0 }}>{err}</p>}
+      {res && (
+        <div className="kt-tool-sum">
+          <b>Đọc được {items.length} câu · {items.length - res.noAnswer.length} câu có đáp án in đậm</b>
+          {(res.noAnswer.length > 0 || res.warnings.length > 0) && (
+            <ul className="kt-issues">
+              {res.noAnswer.length > 0 && <li className="bad">✗ Câu {qList(res.noAnswer)}: không thấy đúng một phương án in đậm — sau khi thêm, bấm chữ cái để chọn đáp án đúng.</li>}
+              {res.warnings.slice(0, 6).map((w, i) => <li key={i}>⚠ {w}</li>)}
+            </ul>
+          )}
+          <ol className="kt-tool-prev kt-docx-prev">
+            {items.map((it, i) => (
+              <li key={i} className={it.answers[0] ? '' : 'bad'}><b>{it.cue || '—'}</b> · {it.options.map((o, j) => <span key={j} className={o === it.answers[0] ? 'right' : ''}>{LETTERS[j]}. {o}</span>)}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+      <div className="row">
+        <button className="btn small" disabled={!items.length} onClick={() => onAdd(items, false, res!.instruction)}><Icon name="plus" size={14} />Thêm {items.length || ''} câu vào cuối</button>
+        <button className="btn ghost small" disabled={!items.length} onClick={() => { if (confirm(`Thay toàn bộ câu trong phần này bằng ${items.length} câu trong file?`)) onAdd(items, true, res!.instruction); }}>Thay toàn bộ câu trong phần</button>
+      </div>
+    </div>
+  );
+}
 
 const SAMPLE: Record<TestKind, string> = {
   choose: `Lily | he | *she | it

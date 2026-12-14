@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { sb, must } from '@/lib/supabase';
@@ -9,13 +9,14 @@ import {
   KIND_LABEL, MAX_MINUTES, blankItem, blankSection, countAsked, countItems, joinWords, pickOf, scramble, settingsOf, splitSentence,
   type Test, type TestItem, type TestKind, type TestSection, type TestSettings,
 } from '@/lib/kiemtra';
-import { BulkAdd, BankImport } from '@/components/KtImport';
+import { BulkAdd, BankImport, DocxImport } from '@/components/KtImport';
 import { Loading, Msg } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { MediaField } from '@/components/Media';
 import { KtHead } from '@/components/KtHead';
 import { useMe } from '@/components/Auth';
 import type { Grade } from '@/lib/types';
+import { LOAIS, LOAI_LABEL, type DayLop } from '@/lib/caday';
 
 const KINDS: TestKind[] = ['choose', 'write', 'order'];
 const KIND_HELP: Record<TestKind, string> = {
@@ -51,6 +52,7 @@ function validate(t: Test) {
     if (s.pick && s.pick > s.items.length) warns.push(`${P}: số câu học sinh làm (${s.pick}) lớn hơn số câu trong đề — học sinh sẽ làm hết ${s.items.length} câu.`);
   });
   const st = settingsOf(t);
+  if (!st.classes.length) warns.push('Chưa chọn lớp làm bài (Thông tin & cài đặt): học sinh sẽ tự gõ tên lớp, thống kê theo lớp dễ bị lệch.');
   if (st.minutes && st.mode === 'luyen') warns.push('Có giới hạn thời gian ở chế độ Luyện tập: học sinh phải làm đúng mới sang câu sau, câu chưa tới khi hết giờ tính là chưa làm. Cân nhắc chọn chế độ Thi.');
   return { errs, warns };
 }
@@ -66,7 +68,8 @@ export default function TestEditor() {
   const [msg, setMsg] = useState<{ text: string; kind?: 'ok' | 'err' }>({ text: '' });
   const [saving, setSaving] = useState(false);
   const [showErr, setShowErr] = useState(false);
-  const [tool, setTool] = useState<'' | 'bulk' | 'bank'>('');
+  const [tool, setTool] = useState<'' | 'bulk' | 'bank' | 'docx'>('');
+  const nextTool = useRef<'' | 'docx'>(''); // công cụ mở sẵn khi chuyển sang phần vừa thêm
   const [focus, setFocus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -84,7 +87,7 @@ export default function TestEditor() {
     const off = setTimeout(() => setFocus(null), 4000);
     return () => { clearTimeout(h); clearTimeout(off); };
   }, [focus]);
-  useEffect(() => setTool(''), [sel]);
+  useEffect(() => { setTool(nextTool.current); nextTool.current = ''; }, [sel]);
   useEffect(() => {
     if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -168,6 +171,7 @@ export default function TestEditor() {
           {canEdit && <div className="kt-addsec">
             <p className="kt-outline-h">Thêm phần</p>
             {KINDS.map(k => <button key={k} className="btn ghost small" onClick={() => addSection(k)}><Icon name="plus" size={14} />{KIND_LABEL[k]}</button>)}
+            <button className="btn ghost small" onClick={() => { nextTool.current = 'docx'; addSection('choose'); }} title="Thêm phần Chọn đáp án từ file Word, đáp án đúng là phương án in đậm"><Icon name="upload" size={14} />Từ file Word</button>
           </div>}
         </aside>
 
@@ -191,6 +195,7 @@ export default function TestEditor() {
                 <label className="f">Dòng nhỏ phía trên (ví dụ: UNIT 4 · WRITING 1)<input className="in" value={t.subtitle} maxLength={80} onChange={e => set({ subtitle: e.target.value })} /></label>
                 <label className="f">Lời giới thiệu<input className="in" value={t.intro} maxLength={400} onChange={e => set({ intro: e.target.value })} /></label>
               </div>
+              <ClassPicker owner={t.owner_id || me?.profile.id || ''} value={st.classes} onChange={classes => setSt({ classes })} />
               <MediaField kind="image" folder="kiem-tra" value={t.cover_url || ''} onChange={u => set({ cover_url: u || null })} />
               <div className="kt-toggles">
                 <label className="kt-switch"><input type="checkbox" checked={t.is_open} onChange={e => set({ is_open: e.target.checked })} /><span>Mở cho học sinh vào làm</span></label>
@@ -283,10 +288,18 @@ export default function TestEditor() {
                   <h3 style={{ margin: 0 }}>Câu hỏi <span className="muted">({s.items.length})</span></h3>
                   <div className="row">
                     <button className={'btn ghost small' + (tool === 'bulk' ? ' on' : '')} onClick={() => setTool(tool === 'bulk' ? '' : 'bulk')} aria-expanded={tool === 'bulk'}><Icon name="wordimp" size={14} />Nhập nhanh nhiều câu</button>
+                    {s.kind === 'choose' && <button className={'btn ghost small' + (tool === 'docx' ? ' on' : '')} onClick={() => setTool(tool === 'docx' ? '' : 'docx')} aria-expanded={tool === 'docx'}><Icon name="upload" size={14} />Tải file Word</button>}
                     {s.kind === 'choose' && <button className={'btn ghost small' + (tool === 'bank' ? ' on' : '')} onClick={() => setTool(tool === 'bank' ? '' : 'bank')} aria-expanded={tool === 'bank'}><Icon name="book" size={14} />Lấy từ ngân hàng câu hỏi</button>}
                   </div>
                 </div>
                 {tool === 'bulk' && <BulkAdd kind={s.kind} onAdd={(items, replace) => { setSec(si, { items: replace ? items : [...s.items.filter(isFilled), ...items] }); setTool(''); setMsg({ text: `Đã thêm ${items.length} câu vào phần ${si + 1} — nhớ bấm Lưu.`, kind: 'ok' }); }} onClose={() => setTool('')} />}
+                {tool === 'docx' && s.kind === 'choose' && <DocxImport onClose={() => setTool('')} onAdd={(items, replace, instruction) => {
+                  const keepTitle = s.title.trim() && s.title !== blankSection('choose').title;
+                  setSec(si, { items: replace ? items : [...s.items.filter(isFilled), ...items], ...(instruction && !keepTitle ? { title: instruction.slice(0, 120) } : {}) });
+                  setTool('');
+                  const miss = items.filter(it => !it.answers[0]).length;
+                  setMsg({ text: `Đã thêm ${items.length} câu từ file Word vào phần ${si + 1}` + (miss ? ` — ${miss} câu chưa có đáp án, bấm chữ cái để chọn` : '') + ' — nhớ bấm Lưu.', kind: miss ? 'err' : 'ok' });
+                }} />}
                 {tool === 'bank' && <BankImport onAdd={items => { setSec(si, { items: [...s.items.filter(isFilled), ...items] }); setTool(''); setMsg({ text: `Đã thêm ${items.length} câu từ ngân hàng vào phần ${si + 1} — nhớ bấm Lưu.`, kind: 'ok' }); }} onClose={() => setTool('')} />}
                 <ol className="kt-items">
                   {s.items.map((it, i) => (
@@ -313,6 +326,37 @@ export default function TestEditor() {
       </div>
       {dirty && <div className="kt-savebar"><span>Có thay đổi chưa lưu</span>{saveBtn}</div>}
     </main>
+  );
+}
+
+/** Chọn các lớp được làm bài, lấy từ danh sách lớp ở Ca dạy của giáo viên soạn đề */
+function ClassPicker({ owner, value, onChange }: { owner: string; value: string[]; onChange: (v: string[]) => void }) {
+  const { data, error } = useLoad(async () => owner
+    ? (await must(sb.from('day_lop').select('name,loai,active,sort_order').eq('owner_id', owner).order('sort_order').order('name'))) as Pick<DayLop, 'name' | 'loai' | 'active' | 'sort_order'>[]
+    : [], [owner]);
+  const on = new Set(value.map(v => v.toLowerCase()));
+  const toggle = (n: string) => onChange(on.has(n.toLowerCase()) ? value.filter(v => v.toLowerCase() !== n.toLowerCase()) : [...value, n]);
+  const active = (data || []).filter(c => c.active);
+  const names = [...new Set(active.map(c => c.name))];
+  const gone = value.filter(v => !names.some(n => n.toLowerCase() === v.toLowerCase()));
+  return (
+    <div className="f kt-classes"><span>Lớp làm bài <small className="muted">(lấy từ lớp ở Ca dạy; học sinh chọn lớp trong danh sách này, chỉ tự gõ tên)</small></span>
+      {error ? <small className="muted">Chưa đọc được lớp ở Ca dạy: {error}</small>
+        : !data ? <small className="muted">Đang tải lớp…</small>
+          : !names.length && !gone.length ? <small className="muted">Chưa có lớp nào ở <Link href="/soan/ca-day">Ca dạy</Link>. Thêm lớp ở đó trước, rồi quay lại chọn.</small>
+            : <>
+              {LOAIS.map(l => { const cs = active.filter(c => c.loai === l); return cs.length ? (
+                <div key={l} className="kt-cls-row"><em>{LOAI_LABEL[l]}</em>
+                  {cs.map(c => <button key={c.name} type="button" className={'chip-btn' + (on.has(c.name.toLowerCase()) ? ' on' : '')} aria-pressed={on.has(c.name.toLowerCase())} onClick={() => toggle(c.name)}>{on.has(c.name.toLowerCase()) ? '✓ ' : ''}{c.name}</button>)}
+                </div>) : null; })}
+              {gone.length > 0 && <div className="kt-cls-row"><em>Không còn ở Ca dạy</em>{gone.map(n => <button key={n} type="button" className="chip-btn on" aria-pressed onClick={() => toggle(n)}>✓ {n}</button>)}</div>}
+              <div className="row">
+                {names.length > 0 && <button type="button" className="btn ghost small" onClick={() => onChange([...new Set([...value, ...names])])}>Chọn tất cả</button>}
+                {value.length > 0 && <button type="button" className="btn ghost small" onClick={() => onChange([])}>Bỏ chọn</button>}
+                <small className="muted">{value.length ? `Đã chọn ${value.length} lớp.` : 'Chưa chọn lớp nào: học sinh sẽ tự gõ tên lớp như trước.'}</small>
+              </div>
+            </>}
+    </div>
   );
 }
 

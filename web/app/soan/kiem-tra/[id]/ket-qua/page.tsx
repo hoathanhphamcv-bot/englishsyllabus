@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { sb, must } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
 import { fmtDate, fold } from '@/lib/util';
-import { countItems, duration, type Attempt, type Test } from '@/lib/kiemtra';
+import { countItems, duration, settingsOf, type Attempt, type Test } from '@/lib/kiemtra';
 import { Loading, Msg } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { KtHead } from '@/components/KtHead';
@@ -40,8 +40,12 @@ export default function TestResults() {
   if (!test) return <main className="wrap page"><Msg text="Không tìm thấy bài kiểm tra." kind="err" /><Link className="btn ghost" href="/soan/kiem-tra">Quay lại</Link></main>;
 
   const total = countItems(test);
-  const classes = [...new Set(atts.map(a => a.classroom.trim()))].sort((a, b) => a.localeCompare(b, 'vi'));
-  const rows = atts.filter(a => (!cls || a.classroom.trim() === cls) && (!q || fold(a.name).includes(fold(q)))
+  // lớp làm bài đã chọn trong đề (theo thứ tự đã chọn), rồi đến các lớp học sinh tự gõ trước đây
+  const listed = settingsOf(test).classes;
+  const typed = [...new Set(atts.map(a => a.classroom.trim()))].filter(c => !listed.some(l => l.toLowerCase() === c.toLowerCase())).sort((a, b) => a.localeCompare(b, 'vi'));
+  const classes = [...listed, ...typed];
+  const sameCls = (a: Attempt, c: string) => a.classroom.trim().toLowerCase() === c.toLowerCase();
+  const rows = atts.filter(a => (!cls || sameCls(a, cls)) && (!q || fold(a.name).includes(fold(q)))
     && (status === 'all' || (status === 'done') === !!a.finished_at));
   const pct = (a: Attempt) => (a.max_score ? (a.score || 0) / a.max_score : 0);
   rows.sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name, 'vi')
@@ -63,6 +67,21 @@ export default function TestResults() {
   for (const [k, m] of missMap) if (!m.miss) missMap.delete(k);
   const hard = [...missMap.entries()].sort((a, b) => b[1].miss - a[1].miss).slice(0, 5);
 
+  // thống kê theo lớp (mọi lượt làm, không theo bộ lọc tên/trạng thái)
+  const byClass = classes.map(c => {
+    const all = atts.filter(a => sameCls(a, c)), fin = all.filter(a => a.finished_at);
+    const ps = fin.map(pct);
+    return {
+      c, typed: !listed.includes(c), done: fin.length, doing: all.length - fin.length,
+      kids: new Set(fin.map(a => fold(a.name.trim()))).size,
+      avg: ps.length ? ps.reduce((n, p) => n + p, 0) / ps.length : null,
+      max: ps.length ? Math.max(...ps) : null, min: ps.length ? Math.min(...ps) : null,
+      under: ps.filter(p => p < 0.5).length,
+      time: fin.length ? fin.reduce((n, a) => n + secs(a), 0) / fin.length : null,
+    };
+  });
+  const P = (x: number | null) => (x === null ? '—' : Math.round(x * 100) + '%');
+
   const del = async (a: Attempt) => {
     if (!confirm(`Xóa lượt làm của ${a.name} (${a.classroom})?`)) return;
     const { error: e } = await sb.from('test_attempts').delete().eq('id', a.id);
@@ -74,7 +93,9 @@ export default function TestResults() {
     const lines = rows.map(a => [a.name, a.classroom, a.finished_at ? 'Đã nộp' : 'Đang làm', a.score ?? '', a.max_score ?? total,
       a.max_score ? Math.round(pct(a) * 100) + '%' : '', Math.round(secs(a)), fmtDate(a.started_at), a.finished_at ? fmtDate(a.finished_at) : '',
       (a.answers || []).filter(r => r.first === false).map(r => r.cue).join(' | ')].map(esc).join(','));
-    const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const sum = cls ? [] : ['', 'Thống kê theo lớp', ['Lớp', 'Số em đã nộp', 'Lượt đã nộp', 'Đang làm', 'Điểm TB', 'Cao nhất', 'Thấp nhất', 'Dưới 50%', 'Thời gian TB (giây)'].join(','),
+      ...byClass.map(b => [b.c, b.kids, b.done, b.doing, P(b.avg), P(b.max), P(b.min), b.under, b.time === null ? '' : Math.round(b.time)].map(esc).join(','))];
+    const blob = new Blob(['﻿' + [head.join(','), ...lines, ...sum].join('\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob), el = document.createElement('a');
     el.href = url; el.download = `ket-qua-${test.id}${cls ? '-' + cls : ''}.csv`; el.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -95,6 +116,27 @@ export default function TestResults() {
         <div><b>{done.length ? Math.round(best * 100) + '%' : '—'}</b><span>Cao nhất</span></div>
         <div><b>{avgTime === null ? '—' : duration(avgTime)}</b><span>Thời gian TB</span></div>
       </div>
+
+      {classes.length > 0 && (
+        <div className="card kt-bycls" style={{ padding: 0, overflow: 'auto' }}>
+          <h3>Thống kê theo lớp <small className="muted">· bấm vào lớp để xem danh sách học sinh của lớp đó</small></h3>
+          <table className="t">
+            <thead><tr><th>Lớp</th><th className="n">Số em đã nộp</th><th className="n">Đang làm</th><th className="n">Điểm TB</th><th className="n">Cao nhất</th><th className="n">Thấp nhất</th><th className="n">Dưới 50%</th><th className="n">Thời gian TB</th></tr></thead>
+            <tbody>
+              {byClass.map(b => (
+                <tr key={b.c} className={'kt-row' + (cls === b.c ? ' open' : '')} onClick={() => setCls(cls === b.c ? '' : b.c)}>
+                  <td><b>{b.c}</b>{b.typed && <small className="muted"> (học sinh tự gõ)</small>}</td>
+                  <td className="n">{b.done || b.doing ? <>{b.kids}{b.done > b.kids && <small className="muted"> ({b.done} lượt)</small>}</> : <span className="muted">chưa có em nào</span>}</td>
+                  <td className="n">{b.doing || ''}</td>
+                  <td className="n"><b>{P(b.avg)}</b></td><td className="n">{P(b.max)}</td><td className="n">{P(b.min)}</td>
+                  <td className="n">{b.done ? b.under : ''}</td>
+                  <td className="n">{b.time === null ? '—' : duration(b.time)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <div className="card kt-filters">
         <label className="f">Lớp<select className="in" value={cls} onChange={e => setCls(e.target.value)}><option value="">Tất cả lớp</option>{classes.map(c => <option key={c}>{c}</option>)}</select></label>

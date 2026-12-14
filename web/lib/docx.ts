@@ -281,6 +281,27 @@ export function parseLesson(blocks: Block[], filename = ''): DocLesson {
   return { unit, title, vocab, sections: secs, warnings, keyFound: keys.length > 0 };
 }
 
+/* ---------- Bài kiểm tra: file Word → câu chọn đáp án ---------- */
+export type DocTest = {
+  items: { cue: string; answers: string[]; options: string[] }[];
+  /** số thứ tự (1, 2, …) của các câu chưa thấy đáp án in đậm / gạch chân */
+  noAnswer: number[];
+  instruction: string;
+  warnings: string[];
+};
+/** Đọc file Word đề trắc nghiệm A–D cho bài kiểm tra; đáp án đúng = phương án in đậm (hoặc gạch chân, tô nền, bảng đáp án cuối file) */
+export function docxToTest(buf: ArrayBuffer, filename = ''): DocTest {
+  const lesson = parseLesson(readDocx(buf), filename);
+  const items: DocTest['items'] = [], noAnswer: number[] = [];
+  for (const s of lesson.sections) for (const q of s.questions) {
+    const cue = q.prompt || (q.passage ? clean(q.passage) : '');
+    items.push({ cue, options: q.options, answers: [q.answer != null ? q.options[q.answer] : ''] });
+    if (q.answer == null) noAnswer.push(items.length);
+  }
+  const instruction = lesson.sections.find(s => s.instruction)?.instruction || '';
+  return { items, noAnswer, instruction: clean(instruction), warnings: lesson.warnings.filter(w => !/bảng từ vựng/.test(w)) };
+}
+
 export type QRow = { worksheet_no: number; prompt: string; options: string[]; answer: number | null; category: string; passage_label: string | null; passage: string | null };
 /** Đánh số câu liên tục cả bài (bắt đầu từ `start`) và đổi số chỗ trống trong đoạn văn cho khớp */
 export function toRows(lesson: DocLesson, start = 1): QRow[] {

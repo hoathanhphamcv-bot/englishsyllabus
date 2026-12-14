@@ -9,6 +9,7 @@ import { fmtDate } from '@/lib/util';
 import { blankSection, countAsked, countItems, newTestId, settingsOf, type Test } from '@/lib/kiemtra';
 import { Loading, Msg } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { qList, readTestDocx } from '@/components/KtImport';
 import { OwnerChip, loadNames, useMe } from '@/components/Auth';
 import { GradeTabs, gradeKeyOf, useGradeParam } from '@/components/GradeTabs';
 import type { Grade } from '@/lib/types';
@@ -48,6 +49,22 @@ export default function TestAdmin() {
     if (e) return setMsg({ text: e.message, kind: 'err' });
     router.push(`/soan/kiem-tra/${id}`);
   };
+  // Tạo bài từ file Word: một phần Chọn đáp án, đáp án đúng = phương án in đậm
+  const fromWord = async (f: File | undefined) => {
+    if (!f) return;
+    setMsg({ text: '' });
+    let d;
+    try { d = await readTestDocx(f); } catch (e) { return setMsg({ text: String((e as Error).message || e), kind: 'err' }); }
+    if (d.noAnswer.length && !confirm(`Đọc được ${d.items.length} câu. Câu ${qList(d.noAnswer)} không thấy đúng một phương án in đậm.\n\nVẫn tạo bài? Vào Soạn đề để chọn đáp án cho các câu này.`)) return;
+    setBusy(true);
+    const id = newTestId();
+    const title = f.name.replace(/\.docx$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 120) || 'Bài kiểm tra mới';
+    const sec = { ...blankSection('choose'), name: 'Chọn đáp án', ...(d.instruction ? { title: d.instruction.slice(0, 120) } : {}), items: d.items };
+    const { error: e } = await sb.from('tests').insert({ id, title, subtitle: '', intro: '', sections: [sec], is_open: false, ...preset });
+    setBusy(false);
+    if (e) return setMsg({ text: e.message, kind: 'err' });
+    router.push(`/soan/kiem-tra/${id}`);
+  };
   const toggle = async (t: Test) => {
     const { error: e } = await sb.from('tests').update({ is_open: !t.is_open, updated_at: new Date().toISOString() }).eq('id', t.id);
     setMsg(e ? { text: e.message, kind: 'err' } : { text: t.is_open ? `Đã đóng “${t.title}”.` : `Đã mở “${t.title}” cho học sinh.`, kind: 'ok' }); reload();
@@ -68,7 +85,13 @@ export default function TestAdmin() {
     <main className="wrap page stack">
       <PageHead crumbs={[{ label: 'Soạn bài', href: '/soan' }, { label: 'Bài kiểm tra' }]} title="Bài kiểm tra" icon="aplus" tone="#b7791f"
         sub="Soạn đề, mở/đóng cho học sinh và xem kết quả từng em."
-        right={<button className="btn" onClick={create} disabled={busy}><Icon name="plus" size={18} />Tạo bài kiểm tra{khoi && khoi !== 'none' ? ` (${grades.find(g => g.id === khoi)?.name || ''})` : ''}</button>} />
+        right={<span className="row">
+          <label className={'btn ghost kt-upbtn' + (busy ? ' disabled' : '')} title="Đề trắc nghiệm A–D trong file .docx; đáp án đúng là phương án in đậm">
+            <Icon name="upload" size={18} />Tạo từ file Word
+            <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={busy} onChange={e => { fromWord(e.target.files?.[0]); e.target.value = ''; }} aria-label="Chọn file Word để tạo bài kiểm tra" />
+          </label>
+          <button className="btn" onClick={create} disabled={busy}><Icon name="plus" size={18} />Tạo bài kiểm tra{khoi && khoi !== 'none' ? ` (${grades.find(g => g.id === khoi)?.name || ''})` : ''}</button>
+        </span>} />
       <Msg text={msg.text} kind={msg.kind} />
       <GradeTabs grades={grades} count={k => data.tests.filter(t => !k || keyOf(t) === k).length} value={khoi} onChange={setKhoi} />
       {!tests.length && <p className="card muted">{data.tests.length ? 'Khối này chưa có bài kiểm tra nào. Bấm “Tạo bài kiểm tra” để tạo bài cho khối này.' : 'Chưa có bài kiểm tra nào. Bấm “Tạo bài kiểm tra” để bắt đầu.'}</p>}

@@ -13,7 +13,8 @@ export type TestItem = {
 export type TestSection = { kind: TestKind; name: string; title: string; guide: string; example: string; items: TestItem[]; pick?: number };
 /** Chế độ: luyện = sai làm lại đến khi đúng, có đáp án ngay; thi = mỗi câu trả lời một lần, chấm khi nộp */
 export type TestMode = 'luyen' | 'thi';
-export type TestSettings = { minutes?: number; mode?: TestMode; shuffle?: boolean; shuffle_options?: boolean; review?: boolean };
+/** classes: các lớp được làm bài (lấy từ lớp ở Ca dạy); có danh sách thì học sinh chọn lớp, không tự gõ */
+export type TestSettings = { minutes?: number; mode?: TestMode; shuffle?: boolean; shuffle_options?: boolean; review?: boolean; classes?: string[] };
 export type Test = {
   id: string; title: string; subtitle: string; intro: string; cover_url: string | null;
   sections: TestSection[]; is_open: boolean; show_board: boolean; settings?: TestSettings | null; grade_id?: string | null; unit?: number | null; created_at: string; updated_at: string; owner_id?: string | null;
@@ -56,8 +57,18 @@ export function settingsOf(t: Pick<Test, 'settings'>) {
   const m = Math.round(Number(s.minutes) || 0);
   return {
     minutes: Math.max(0, Math.min(MAX_MINUTES, m)), mode: (s.mode === 'thi' ? 'thi' : 'luyen') as TestMode,
-    shuffle: !!s.shuffle, shuffle_options: !!s.shuffle_options, review: !!s.review,
+    shuffle: !!s.shuffle, shuffle_options: !!s.shuffle_options, review: !!s.review, classes: classesOf(s.classes),
   };
+}
+/** Danh sách lớp làm bài đã làm sạch: bỏ trống, bỏ trùng (không phân biệt hoa/thường), tối đa 40 ký tự, tối đa 200 lớp */
+export function classesOf(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  const seen = new Set<string>(), out: string[] = [];
+  for (const x of v) {
+    const n = typeof x === 'string' ? x.trim().slice(0, 40) : '';
+    if (n && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); out.push(n); }
+  }
+  return out.slice(0, 200);
 }
 /** Số câu học sinh làm trong một phần */
 export const pickOf = (s: Pick<TestSection, 'pick' | 'items'>) => (s.pick && s.pick > 0 && s.pick < s.items.length ? Math.floor(s.pick) : s.items.length);

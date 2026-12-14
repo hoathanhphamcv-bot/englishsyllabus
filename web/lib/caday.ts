@@ -1,5 +1,5 @@
 // Ca dạy: lớp tôi dạy (day_lop) và ca đã dạy mỗi ngày (ca_day), xem supabase/019_ca_day.sql
-export type Loai = 'chinh' | 'them';
+export type Loai = 'chinh' | 'them' | 'bo_tro';
 export type Buoi = '' | 'sang' | 'chieu' | 'toi';
 export type DayLop = {
   id: number; owner_id: string; loai: Loai; name: string; danh_muc_id: number | null; don_gia: number; buoi: Buoi;
@@ -32,8 +32,14 @@ export const THU_TKB_NGAN = ['', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 export const kyOf = (s: string, kys: TkbKy[]) =>
   kys.filter(k => k.tu_ngay <= s && s <= k.den_ngay).sort((a, b) => b.tu_ngay.localeCompare(a.tu_ngay))[0] || null;
 
-export const LOAI_LABEL: Record<Loai, string> = { chinh: 'Ca dạy chính', them: 'Ca dạy thêm' };
-export const LOAI_SUB: Record<Loai, string> = { chinh: 'tại trung tâm', them: 'ngoài trung tâm' };
+/** Thứ tự các sheet (báo cáo, bảng chấm công, TKB xếp theo thứ tự này) — dạy bổ trợ: supabase/021_day_bo_tro.sql */
+export const LOAIS: Loai[] = ['chinh', 'them', 'bo_tro'];
+export const loaiOrder = (l: Loai) => LOAIS.indexOf(l);
+export const LOAI_LABEL: Record<Loai, string> = { chinh: 'Ca dạy chính', them: 'Ca dạy thêm', bo_tro: 'Dạy bổ trợ' };
+export const LOAI_SUB: Record<Loai, string> = { chinh: 'tại trung tâm', them: 'ngoài trung tâm', bo_tro: 'phụ đạo, ôn tập' };
+/** Nhãn ngắn trong bảng báo cáo */
+export const LOAI_SHORT: Record<Loai, string> = { chinh: 'Chính', them: 'Thêm', bo_tro: 'Bổ trợ' };
+export const LOAI_ICON: Record<Loai, string> = { chinh: 'school', them: 'teacher', bo_tro: 'bookpen' };
 export const BUOI: { key: Buoi; label: string }[] = [{ key: 'sang', label: 'Sáng' }, { key: 'chieu', label: 'Chiều' }, { key: 'toi', label: 'Tối' }];
 export const buoiLabel = (b: Buoi) => BUOI.find(x => x.key === b)?.label || '';
 export const THU = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
